@@ -1,0 +1,123 @@
+﻿using Android.App;
+using Android.Content;
+using Android.OS;
+using AndroidX.Core.App;
+using CommunityToolkit.Mvvm.Messaging;
+using Microsoft.Extensions.DependencyInjection;
+using NanoStarControl.Messages;
+using NanoStarControl.Platforms.Android;
+using NanoStarControl.Services;
+using Microsoft.Maui.Devices.Sensors;
+using System.Net.Http.Json;
+
+namespace NanoStarControl;
+
+[Service(ForegroundServiceType = global::Android.Content.PM.ForegroundService.TypeLocation | global::Android.Content.PM.ForegroundService.TypeDataSync)]
+public class MainGuardService : Service
+{
+    private SignalRService _signalRService;
+    private AppConfig _appConfig;
+    private Timer? _locationReportTimer;
+    private HttpClient? _httpClient;
+
+    public override void OnCreate()
+    {
+        base.OnCreate();
+        _signalRService = Ioc.Default.GetService<SignalRService>()!;
+        _appConfig = Ioc.Default.GetService<AppConfig>()!;
+        _httpClient = new HttpClient();
+    }
+
+    public override StartCommandResult OnStartCommand(Intent? intent, StartCommandFlags flags, int startId)
+    {
+        CreateNotificationChannel();
+
+        var notification = new NotificationCompat.Builder(this, "GuardChannel")
+            .SetContentTitle("守护系统运行中")
+            .SetContentText("通信已连接(oﾟvﾟ)ノ。")
+            .SetSmallIcon(Resource.Mipmap.appicon)
+            .SetPriority(NotificationCompat.PriorityMin)
+            .Build();
+
+        StartForeground(1001, notification);
+
+        if (!PermissionHelper.AreAllRequiredPermissionsGranted(this))
+        {
+            PermissionHelper.OpenAppSettings(this);
+            // 广播真实状态：因权限缺失未能启动
+            WeakReferenceMessenger.Default.Send(new GuardServiceStateMessage(false));
+            return StartCommandResult.Sticky;
+        }
+
+        // 启动 SignalR 长连接
+        _ = _signalRService.StartAsync(_appConfig.ServerUrl, _appConfig.Token);
+
+        // 启动周期性 HTTP 静默位置上报（每 60 秒一次，不依赖 WebSocket 状态）
+        _locationReportTimer = new Timer(async _ =>
+        {
+            await ReportLocationViaHttpAsync();
+        }, null, TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(60));
+
+        // 广播真实状态：守护已启动
+        WeakReferenceMessenger.Default.Send(new GuardServiceStateMessage(true));
+
+        return StartCommandResult.Sticky;
+    }
+
+    private async Task ReportLocationViaHttpAsync()
+    {
+        try
+        {
+            var request = new GeolocationRequest(GeolocationAccuracy.Medium, TimeSpan.FromSeconds(5));
+            var location = await Geolocation.Default.GetLocationAsync(request);
+
+            if (location == null) return;
+
+            var payload = new
+            {
+                action = "REPORT_LOCATION",
+                request_id = $"loc_{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}",
+                latitude = location.Latitude,
+                longitude = location.Longitude,
+                accuracy = location.Accuracy,
+                timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+            };
+
+            var response = await _httpClient!.PostAsJsonAsync(_appConfig.FullReportLocationUrl, payload);
+            if (!response.IsSuccessStatusCode)
+            {
+                var db = Ioc.Default.GetService<DatabaseService>();
+                await db!.InsertLogAsync("Warning", $"HTTP 位置上报失败，状态码: {response.StatusCode}");
+            }
+        }
+        catch
+        {
+            // 静默失败，不中断定时器循环
+        }
+    }
+
+    public override void OnDestroy()
+    {
+        _locationReportTimer?.Dispose();
+        _httpClient?.Dispose();
+        _ = _signalRService.StopAsync();
+        // 广播真实状态：守护已停止（含被系统强杀场景）
+        WeakReferenceMessenger.Default.Send(new GuardServiceStateMessage(false));
+        base.OnDestroy();
+    }
+
+    public override IBinder? OnBind(Intent? intent) => null;
+
+    private void CreateNotificationChannel()
+    {
+        if (Build.VERSION.SdkInt >= BuildVersionCodes.O)
+        {
+            var channel = new NotificationChannel("GuardChannel", "守护进程通道", NotificationImportance.Min)
+            {
+                Description = "用于保持 App 在后台存活"
+            };
+            var notificationManager = (NotificationManager)GetSystemService(NotificationService)!;
+            notificationManager.CreateNotificationChannel(channel);
+        }
+    }
+}

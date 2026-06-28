@@ -1,0 +1,81 @@
+﻿using System.Collections.ObjectModel;
+using System.Reflection;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using NanoStarControl.Core;
+using NanoStarControl.Services;
+
+namespace NanoStarControl.ViewModels;
+
+// 1. 单条设置的包装类
+public partial class ConfigItemViewModel : ObservableObject
+{
+    private readonly PropertyInfo _property;
+    private readonly AppConfig _configInstance;
+
+    public string Title { get; }
+    public string Description { get; }
+    public bool IsSecret { get; }
+
+    [ObservableProperty]
+    private string currentValue;
+
+    public ConfigItemViewModel(PropertyInfo property, AppConfig config, ConfigItemAttribute attribute)
+    {
+        _property = property;
+        _configInstance = config;
+        Title = attribute.Title;
+        Description = attribute.Description;
+        IsSecret = attribute.IsSecret;
+        
+        // 利用反射获取当前值
+        CurrentValue = (string)_property.GetValue(_configInstance)!;
+    }
+
+    // 将用户输入的新值写回 AppConfig
+    public void SaveToConfig()
+    {
+        _property.SetValue(_configInstance, CurrentValue);
+    }
+}
+
+// 2. 设置页主 ViewModel
+public partial class SettingsViewModel : ObservableObject
+{
+    private readonly AppConfig _appConfig;
+
+    public ObservableCollection<ConfigItemViewModel> SettingsList { get; } = new();
+
+    public SettingsViewModel(AppConfig appConfig)
+    {
+        _appConfig = appConfig;
+        LoadSettingsViaReflection();
+    }
+
+    private void LoadSettingsViaReflection()
+    {
+        // 扫描 AppConfig 中所有带有 [ConfigItem] 标签的属性
+        var properties = typeof(AppConfig).GetProperties()
+            .Where(p => p.GetCustomAttribute<ConfigItemAttribute>() != null);
+
+        foreach (var prop in properties)
+        {
+            var attr = prop.GetCustomAttribute<ConfigItemAttribute>()!;
+            SettingsList.Add(new ConfigItemViewModel(prop, _appConfig, attr));
+        }
+    }
+
+    [RelayCommand]
+    private async Task SaveAllAsync()
+    {
+        // 循环让每个条目将值写回 Preferences
+        foreach (var item in SettingsList)
+        {
+            item.SaveToConfig();
+        }
+
+        // 弹窗提示或触发配置重启事件
+        await Shell.Current.DisplayAlert("成功", "系统配置已保存，部分设置将在下次网络重连时生效。", "确定");
+        await Shell.Current.GoToAsync(".."); // 返回上一页
+    }
+}

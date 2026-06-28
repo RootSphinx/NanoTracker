@@ -1,0 +1,75 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:NanoStarControl.ViewModels"
+             xmlns:core="clr-namespace:NanoStarControl.Core"
+             x:Class="NanoStarControl.Views.DashboardPage"
+             Title="NanoStar 控制台"> <!-- 如果用了 TitleView，这里的 Title 会被覆盖 -->
+
+    <!-- 使用 TitleView 彻底接管顶部导航栏的设计 -->
+    <Shell.TitleView>
+        <Grid ColumnDefinitions="*, Auto">
+            <!-- 左侧/居中标题 -->
+            <Label Grid.Column="0" 
+                   Text="NanoStar 控制台" 
+                   TextColor="White" 
+                   FontSize="18" 
+                   FontAttributes="Bold" 
+                   VerticalOptions="Center" 
+                   Margin="10,0,0,0"/>
+            
+            <!-- 右侧纯图标按钮 -->
+            <ImageButton Grid.Column="1" 
+                         Source="settings_gear.png" 
+                         WidthRequest="24" 
+                         HeightRequest="24"
+                         Margin="0,0,15,0"
+                         VerticalOptions="Center"
+                         BackgroundColor="Transparent"
+                         Command="{Binding GoToSettingsCommand}"/>
+        </Grid>
+    </Shell.TitleView>
+
+    <Grid RowDefinitions="0.3*, 0.7*" Padding="20">
+        <!-- 上方：LOGO 与 信息 -->
+        <VerticalStackLayout Grid.Row="0" HorizontalOptions="Center" VerticalOptions="Center" Spacing="10">
+            <Image Source="appicon.png" HeightRequest="100" WidthRequest="100" />
+            <Label Text="{Binding SystemStatus}" FontSize="14" TextColor="Gray" HorizontalOptions="Center" />
+            <Button Text="{Binding GuardToggleLabel}"
+                    Command="{Binding ToggleGuardCommand}"
+                    BackgroundColor="{Binding GuardButtonColor}"
+                    TextColor="White"
+                    CornerRadius="20"
+                    HeightRequest="44"
+                    WidthRequest="180"
+                    HorizontalOptions="Center" />
+        </VerticalStackLayout>
+
+        <!-- 下方：动态生成的模块导航按钮 -->
+        <ScrollView Grid.Row="1">
+            <!-- FlexLayout 支持自动换行，Wrap="Wrap" -->
+            <FlexLayout BindableLayout.ItemsSource="{Binding Modules}" 
+                        Wrap="Wrap" 
+                        JustifyContent="SpaceBetween"
+                        AlignItems="Start">
+                
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="core:ModuleItem">
+                        <!-- 每个动态生成的按钮占屏幕宽度的 48% 左右，实现两列布局 -->
+                        <Button Text="{Binding Name}" 
+                                ImageSource="{Binding Icon}" 
+                                ContentLayout="Top,10"
+                                HeightRequest="100"
+                                WidthRequest="160"
+                                Margin="0,0,0,15"
+                                BackgroundColor="#3C3F41"
+                                TextColor="White"
+                                Command="{Binding Source={RelativeSource AncestorType={x:Type vm:DashboardViewModel}}, Path=NavigateToModuleCommand}"
+                                CommandParameter="{Binding .}" />
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+                
+            </FlexLayout>
+        </ScrollView>
+    </Grid>
+</ContentPage>
