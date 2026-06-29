@@ -3,6 +3,7 @@ using System.Reflection;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
+using Microsoft.AspNetCore.SignalR.Client;
 using NanoStarControl.Core;
 using NanoStarControl.Messages;
 #if ANDROID
@@ -13,7 +14,7 @@ using NanoStarControl.Views;
 
 namespace NanoStarControl.ViewModels;
 
-public partial class DashboardViewModel : ObservableObject, IRecipient<GuardServiceStateMessage>
+public partial class DashboardViewModel : ObservableObject, IRecipient<GuardServiceStateMessage>, IRecipient<ConnectionStateMessage>
 {
     private readonly PermissionService _permissionService;
     private readonly SignalRService _signalRService;
@@ -21,6 +22,12 @@ public partial class DashboardViewModel : ObservableObject, IRecipient<GuardServ
 
     [ObservableProperty]
     private string systemStatus = "系统就绪";
+
+    [ObservableProperty]
+    private string serverStatus = "未连接";
+
+    [ObservableProperty]
+    private Color serverStatusColor = Color.FromArgb("#E53935");
 
     [ObservableProperty]
     private bool isGuardRunning;
@@ -33,6 +40,9 @@ public partial class DashboardViewModel : ObservableObject, IRecipient<GuardServ
 
     public ObservableCollection<ModuleItem> Modules { get; } = new();
 
+    // 两两分组后的行集合，供 Grid 双列布局使用
+    public ObservableCollection<ModuleItem?[]> ModuleRows { get; } = new();
+
     public DashboardViewModel(PermissionService permissionService, SignalRService signalRService, DatabaseService databaseService)
     {
         _permissionService = permissionService;
@@ -41,8 +51,9 @@ public partial class DashboardViewModel : ObservableObject, IRecipient<GuardServ
 
         LoadModulesViaReflection();
 
-        // 订阅 MainGuardService 广播的真实生命周期
-        WeakReferenceMessenger.Default.Register(this);
+        // 订阅守护服务状态 + SignalR 连接状态
+        WeakReferenceMessenger.Default.Register<GuardServiceStateMessage>(this);
+        WeakReferenceMessenger.Default.Register<ConnectionStateMessage>(this);
     }
 
     public void Receive(GuardServiceStateMessage message)
@@ -53,6 +64,27 @@ public partial class DashboardViewModel : ObservableObject, IRecipient<GuardServ
             GuardToggleLabel = message.Value ? "关闭守护" : "开启守护";
             GuardButtonColor = message.Value ? Color.FromArgb("#E53935") : Color.FromArgb("#4CAF50");
             SystemStatus = message.Value ? "守护运行中" : "守护已停止";
+        });
+    }
+
+    public void Receive(ConnectionStateMessage message)
+    {
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            ServerStatus = message.Value switch
+            {
+                HubConnectionState.Connected => "服务器已连接",
+                HubConnectionState.Reconnecting => "重新连接中...",
+                HubConnectionState.Disconnected => "未连接",
+                _ => "未知"
+            };
+            ServerStatusColor = message.Value switch
+            {
+                HubConnectionState.Connected => Color.FromArgb("#4CAF50"),
+                HubConnectionState.Reconnecting => Color.FromArgb("#E8BF6A"),
+                HubConnectionState.Disconnected => Color.FromArgb("#E53935"),
+                _ => Color.FromArgb("#E53935")
+            };
         });
     }
 
@@ -76,6 +108,7 @@ public partial class DashboardViewModel : ObservableObject, IRecipient<GuardServ
         bool fgGranted = await _permissionService.RequestForegroundPermissionsAsync();
         if (!fgGranted)
         {
+            LogService.Warn("Guard start blocked: foreground permissions not granted");
             await Shell.Current.DisplayAlert("权限不足", "定位和通知权限是守护运行的必要条件，请在设置中授权。", "确定");
             return;
         }
@@ -122,19 +155,13 @@ public partial class DashboardViewModel : ObservableObject, IRecipient<GuardServ
         GuardButtonColor = Color.FromArgb("#E53935");
         SystemStatus = "守护启动中...";
 
-        // 同时发起配置同步请求
-        try
+        // 向服务端请求最新配置
+        await _signalRService.SendToServerAsync(new
         {
-            long lastModified = await _databaseService.GetLastRecordTimestampAsync();
-            await _signalRService.SendToServerAsync(new
-            {
-                action = "REQUEST_SYNC_CONFIG",
-                request_id = $"req_sync_{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}",
-                last_modified = lastModified,
-                timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
-            });
-        }
-        catch { }
+            action = "REQUEST_CONFIG",
+            request_id = $"cfg_req_{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}",
+            timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+        });
     }
 
 #if ANDROID
@@ -167,6 +194,14 @@ public partial class DashboardViewModel : ObservableObject, IRecipient<GuardServ
         foreach (var attr in moduleTypes)
         {
             Modules.Add(new ModuleItem(attr!.Name, attr.Icon, attr.Route));
+        }
+
+        // 将模块两两分组为行，供 XAML Grid 双列布局
+        for (int i = 0; i < Modules.Count; i += 2)
+        {
+            var left = Modules[i];
+            var right = i + 1 < Modules.Count ? Modules[i + 1] : null;
+            ModuleRows.Add(new ModuleItem?[] { left, right });
         }
     }
 

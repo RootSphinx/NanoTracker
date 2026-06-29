@@ -14,6 +14,7 @@ public class AppConfig
     private const string KeyIsTrackingEnabled = "is_tracking_enabled";
     private const string KeyDistanceThreshold = "distance_threshold";
     private const string KeyActionCallbackEndpoint = "action_callback_endpoint";
+    private const string KeyConfigLastModified = "config_last_modified";
     private const string KeyFcmToken = "fcm_token";
     private const string KeyIpApiEndpoint = "ip_api_endpoint";
     private const string KeyIpApiKey = "ip_api_key";
@@ -28,8 +29,8 @@ public class AppConfig
     private const string DefaultIpApiKey = "uapi-toxkaqcsejTkBG1XN1INY18GGQ5eiSsOWYiI9pAE";
     private const string DefaultGeocoderApiEndpoint = "https://apis.map.qq.com/ws/geocoder/v1";
     private const string DefaultGeocoderApiKey = "QHABZ-H64CB-HQXUG-NVQJ5-PWYWO-FGBSG";
-    private const bool DefaultIsTrackingEnabled = true;
-    private const double DefaultDistanceThreshold = 500.0;
+    private const bool DefaultIsTrackingEnabled = false;
+    private const double DefaultDistanceThreshold = -1;
 
     private string? _deviceId;
 
@@ -119,6 +120,13 @@ public class AppConfig
             }
             return _deviceId;
         }
+    }
+
+    // 最近一次配置更新时间戳（毫秒），供 REQUEST_SYNC_CONFIG 携带
+    public long ConfigLastModified
+    {
+        get => Preferences.Default.Get(KeyConfigLastModified, 0L);
+        set => Preferences.Default.Set(KeyConfigLastModified, value);
     }
 
     // 服务器远端开关：是否启用追踪功能

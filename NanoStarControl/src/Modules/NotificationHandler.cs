@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Messaging;
 using NanoStarControl.Interfaces;
 using NanoStarControl.Messages;
 using NanoStarControl.Models;
+using NanoStarControl.Services;
 
 namespace NanoStarControl.Modules;
 
@@ -19,6 +20,8 @@ public class NotificationHandler : IActionHandler
             string title = "提醒";
             string body = string.Empty;
             string visitorIp = string.Empty;
+            double distance = 0;
+            var comment = string.Empty;
 
             if (requestData.TryGetProperty("title", out var titleElement))
                 title = titleElement.GetString() ?? title;
@@ -29,12 +32,27 @@ public class NotificationHandler : IActionHandler
             if (requestData.TryGetProperty("visitor_ip", out var ipElement))
                 visitorIp = ipElement.GetString() ?? visitorIp;
 
+            if (requestData.TryGetProperty("distance", out var distElement) &&
+                distElement.ValueKind == JsonValueKind.Number)
+                distance = distElement.GetDouble();
+
+            if (requestData.TryGetProperty("comment", out var commentElement))
+                comment = commentElement.GetString() ?? string.Empty;
+
+            // 优先使用服务器下发的 timestamp，缺失时退回到本地时间
+            long timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            if (requestData.TryGetProperty("timestamp", out var tsElement) &&
+                tsElement.ValueKind == JsonValueKind.Number)
+                timestamp = tsElement.GetInt64();
+
             var record = new VisitorRecord
             {
                 RequestId = requestId,
                 IpAddress = visitorIp,
-                Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-                IsSuccess = true
+                Distance = distance,
+                Timestamp = timestamp,
+                IsSuccess = true,
+                Comment = comment
             };
 
             // 1. 弹出本地通知（跨平台：MAUI DisplayAlert 兜底）
@@ -42,7 +60,7 @@ public class NotificationHandler : IActionHandler
             {
                 if (Application.Current?.Windows.FirstOrDefault()?.Page is Page page)
                 {
-                    await page.DisplayAlert(title, body, "确定");
+                    await page.DisplayAlert(title, $"{body}\n评论:{comment}", "确定");
                 }
             });
 
@@ -59,6 +77,7 @@ public class NotificationHandler : IActionHandler
         }
         catch (Exception ex)
         {
+            LogService.Error(ex, "NotificationHandler failed");
             return Task.FromResult<object?>(new
             {
                 action = "NOTIFICATION_ACK",

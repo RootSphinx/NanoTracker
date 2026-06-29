@@ -24,6 +24,12 @@ public class PushReceiverService : FirebaseMessagingService
             var jsonPayload = JsonSerializer.Serialize(message.Data);
 
             var router = Ioc.Default.GetService<MessageRouter>();
+            if (router == null)
+            {
+                LogService.Error("PushReceiver: MessageRouter not available");
+                return;
+            }
+
             var resultPayload = await router.RouteMessageAsync(jsonPayload);
 
             if (resultPayload != null)
@@ -32,7 +38,10 @@ public class PushReceiverService : FirebaseMessagingService
                 var httpClientFactory = Ioc.Default.GetService<IHttpClientFactory>();
 
                 if (config == null || httpClientFactory == null || string.IsNullOrEmpty(config.Token))
+                {
+                    LogService.Warn("PushReceiver: callback skipped, config/token missing");
                     return;
+                }
 
                 var httpClient = httpClientFactory.CreateClient("NanoStarServer");
                 httpClient.DefaultRequestHeaders.Authorization =
@@ -42,9 +51,9 @@ public class PushReceiverService : FirebaseMessagingService
                 {
                     await httpClient.PostAsJsonAsync(config.FullActionCallbackUrl, resultPayload);
                 }
-                catch
+                catch (Exception ex)
                 {
-                    // FCM 回调中静默处理，不抛异常导致进程崩溃
+                    LogService.Warn($"PushReceiver callback POST failed: {ex.Message}");
                 }
             }
         }

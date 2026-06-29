@@ -1,12 +1,24 @@
 ﻿using System.Text.Json;
 using Microsoft.Maui.Devices.Sensors;
 using NanoStarControl.Interfaces;
+using NanoStarControl.Services;
 
 namespace NanoStarControl.Modules;
 
 public class LocationHandler : IActionHandler
 {
     public string ActionName => "GET_LOCATION";
+
+    private readonly AppConfig _appConfig;
+    private readonly IHttpClientFactory _httpClientFactory;
+
+    private record IpGeoResponse(string ip, string region, string isp, double latitude, double longitude);
+
+    public LocationHandler(AppConfig appConfig, IHttpClientFactory httpClientFactory)
+    {
+        _appConfig = appConfig;
+        _httpClientFactory = httpClientFactory;
+    }
 
     public async Task<object?> ExecuteAsync(string requestId, JsonElement requestData)
     {
@@ -18,7 +30,7 @@ public class LocationHandler : IActionHandler
 
             if (location != null)
             {
-                return new 
+                return new
                 {
                     action = "REPORT_LOCATION",
                     request_id = requestId,
@@ -31,11 +43,12 @@ public class LocationHandler : IActionHandler
         }
         catch (Exception)
         {
-            // 获取异常（如室内无 GPS），降级获取系统缓存最后位置
+            LogService.Warn("GPS location failed, falling back to last known / IP geo");
+            // 获取异常（如室内无 GPS），先尝试系统缓存最后位置
             var lastKnown = await Geolocation.Default.GetLastKnownLocationAsync();
             if (lastKnown != null)
             {
-                return new 
+                return new
                 {
                     action = "REPORT_LOCATION",
                     request_id = requestId,
@@ -45,8 +58,42 @@ public class LocationHandler : IActionHandler
                     timestamp = lastKnown.Timestamp.ToUnixTimeMilliseconds()
                 };
             }
+
+            // 缓存也无数据，降级为 IP 地理定位（与 TrackingViewModel 一致）
+            try
+            {
+                var ipGeo = await GetIpLocationAsync();
+                if (ipGeo != null)
+                {
+                    return new
+                    {
+                        action = "REPORT_LOCATION",
+                        request_id = requestId,
+                        latitude = ipGeo.latitude,
+                        longitude = ipGeo.longitude,
+                        accuracy = 9999.0,
+                        source = "ip_fallback",
+                        timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+                    };
+                }
+            }
+            catch (Exception ex)
+            {
+                LogService.Error(ex, "IP fallback location also failed");
+            }
         }
-        
+
         return new { error = "Location unavailable", request_id = requestId };
+    }
+
+    private async Task<IpGeoResponse?> GetIpLocationAsync()
+    {
+        var client = _httpClientFactory.CreateClient("NanoStarServer");
+        var url = $"{_appConfig.IpApiEndpoint}?source=commercial&key={_appConfig.IpApiKey}";
+        var json = await client.GetStringAsync(url);
+        return JsonSerializer.Deserialize<IpGeoResponse>(json, new JsonSerializerOptions
+        {
+            PropertyNameCaseInsensitive = true
+        });
     }
 }

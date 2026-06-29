@@ -20,7 +20,7 @@ public class AppLog
 
     // 供 UI 绑定的只读属性
     [Ignore]
-    public string TimeString => DateTimeOffset.FromUnixTimeSeconds(Timestamp).ToLocalTime().ToString("MM-dd HH:mm:ss");
+    public string TimeString => DateTimeOffset.FromUnixTimeMilliseconds(Timestamp).ToLocalTime().ToString("MM-dd HH:mm:ss");
     
     [Ignore]
     public Color LevelColor => Level switch

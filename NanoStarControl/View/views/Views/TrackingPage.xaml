@@ -15,7 +15,7 @@
                 <!-- 第一行：累计 + 连接状态 -->
                 <HorizontalStackLayout Spacing="20">
                     <VerticalStackLayout>
-                        <Label Text="累计成功拦截" FontSize="12" TextColor="#A9B7C6" />
+                        <Label Text="累计匹配成功" FontSize="12" TextColor="#A9B7C6" />
                         <Label Text="{Binding TotalSuccessCount}" FontSize="32" FontAttributes="Bold" TextColor="#6A8759" />
                     </VerticalStackLayout>
                     <VerticalStackLayout>
@@ -26,7 +26,7 @@
 
                 <!-- 第二行：设备实时信息 -->
                 <BoxView HeightRequest="1" Color="#3C3F41" />
-                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="6">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
                     <Label Grid.Row="0" Grid.Column="0" Text="本机 IP" FontSize="11" TextColor="#A9B7C6" VerticalOptions="Center" />
                     <Label Grid.Row="0" Grid.Column="1" Text="{Binding CurrentIpAddress}" FontSize="13" TextColor="#CC7832" VerticalOptions="Center" />
 
@@ -38,6 +38,16 @@
 
                     <Label Grid.Row="3" Grid.Column="0" Text="地理定位" FontSize="11" TextColor="#A9B7C6" VerticalOptions="Center" />
                     <Label Grid.Row="3" Grid.Column="1" Text="{Binding CurrentAddress}" FontSize="13" TextColor="#E8BF6A" LineBreakMode="TailTruncation" VerticalOptions="Center" />
+
+                    <!-- 服务器下发的追踪配置 -->
+                    <BoxView Grid.Row="4" Grid.ColumnSpan="2" HeightRequest="1" Color="#3C3F41" Margin="0,4,0,4" />
+
+                    <Label Grid.Row="5" Grid.Column="0" Text="追踪开关" FontSize="11" TextColor="#A9B7C6" VerticalOptions="Center" />
+                    <Label Grid.Row="5" Grid.Column="1" Text="{Binding TrackingStatusText}" FontSize="13"
+                           TextColor="{Binding TrackingStatusColor}" VerticalOptions="Center" />
+
+                    <Label Grid.Row="6" Grid.Column="0" Text="距离阈值" FontSize="11" TextColor="#A9B7C6" VerticalOptions="Center" />
+                    <Label Grid.Row="6" Grid.Column="1" Text="{Binding DistanceThreshold, StringFormat='{0:F0} 米'}" FontSize="13" TextColor="White" VerticalOptions="Center" />
                 </Grid>
             </VerticalStackLayout>
         </Frame>

@@ -60,6 +60,12 @@ public class DatabaseService
         return await _database!.Table<AppLog>().OrderByDescending(x => x.Timestamp).Take(limit).ToListAsync();
     }
 
+    public async Task<int> ClearLogsAsync()
+    {
+        await InitAsync();
+        return await _database!.DeleteAllAsync<AppLog>();
+    }
+
     // 返回 VisitorRecords 表中最新的 Timestamp，空表返回 0
     public async Task<long> GetLastRecordTimestampAsync()
     {

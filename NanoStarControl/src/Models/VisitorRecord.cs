@@ -18,4 +18,6 @@ public class VisitorRecord
     public long Timestamp { get; set; } // 存储 Unix 时间戳
     
     public bool IsSuccess { get; set; }
+
+    public string Comment { get; set; } = string.Empty;
 }

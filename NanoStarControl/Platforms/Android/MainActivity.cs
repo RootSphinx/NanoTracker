@@ -5,6 +5,7 @@ using AndroidX.Core.App;
 using AndroidX.Core.Content;
 using Microsoft.Maui;
 using NanoStarControl.Platforms.Android;
+using NanoStarControl.Services;
 
 namespace NanoStarControl;
 
@@ -56,8 +57,7 @@ public class MainActivity : MauiAppCompatActivity
         {
             for (int i = 0; i < permissions.Length; i++)
             {
-                System.Diagnostics.Debug.WriteLine(
-                    $"[MainActivity] 权限 {permissions[i]}: {(grantResults[i] == Permission.Granted ? "已授权" : "已拒绝")}");
+                LogService.Info($"Runtime permission {permissions[i]}: {(grantResults[i] == Permission.Granted ? "Granted" : "Denied")}");
             }
         }
     }

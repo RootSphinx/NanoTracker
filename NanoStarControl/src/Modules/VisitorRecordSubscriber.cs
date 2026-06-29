@@ -16,9 +16,9 @@ public class VisitorRecordSubscriber
             {
                 await databaseService.InsertRecordAsync(m.Value);
             }
-            catch
+            catch (Exception ex)
             {
-                // 静默失败，不影响通知展示
+                LogService.Error(ex, "VisitorRecord insert failed");
             }
         });
     }

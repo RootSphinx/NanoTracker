@@ -31,6 +31,7 @@ public static class MauiProgram
 		builder.Services.AddSingleton<DatabaseService>();
 		builder.Services.AddSingleton<DataSyncService>();
 		builder.Services.AddSingleton<PermissionService>();
+		builder.Services.AddSingleton<LogService>();
 		builder.Services.AddSingleton<VisitorRecordSubscriber>();
 		// 在 MauiProgram.cs 中添加：
 		builder.Services.AddTransient<DashboardPage>();
@@ -52,6 +53,7 @@ public static class MauiProgram
 		builder.Services.AddSingleton<IActionHandler, LocationHandler>();
 		builder.Services.AddSingleton<IActionHandler, ConfigSyncHandler>();
 		builder.Services.AddSingleton<IActionHandler, NotificationHandler>();
+			builder.Services.AddSingleton<IActionHandler, PullDataHandler>();
 		// builder.Services.AddSingleton<IActionHandler, BatteryHandler>();
 #if DEBUG
 		builder.Logging.AddDebug();
@@ -59,7 +61,8 @@ public static class MauiProgram
 		var app = builder.Build();
 		// 挂载全局 IoC 访问器（供 Android Service 调用）
 		Ioc.Initialize(app.Services);
-		GlobalExceptionHandler.Initialize(app.Services);
+		LogService.Initialize(app.Services.GetRequiredService<LogService>());
+		GlobalExceptionHandler.Initialize();
 		return app;
 	}
 }

@@ -1,6 +1,6 @@
-using System.Diagnostics;
 using System.Text.Json;
 using NanoStarControl.Interfaces;
+using NanoStarControl.Services;
 
 namespace NanoStarControl.Core;
 
@@ -17,7 +17,7 @@ public class MessageRouter
             // 重复 ActionName 时保留首个注册，后续同名 handler 通过 Debug 记录警告
             if (!_handlerMap.TryAdd(handler.ActionName, handler))
             {
-                Debug.WriteLine($"[MessageRouter] 重复的 ActionName 已忽略: {handler.ActionName}");
+                LogService.Warn($"Duplicate ActionName ignored: {handler.ActionName}");
             }
         }
     }
@@ -48,11 +48,12 @@ public class MessageRouter
                 return await handler.ExecuteAsync(requestId, root);
             }
 
+            LogService.Warn($"Unknown action received: {action}");
             return new { error = $"Unknown action: {action}" };
         }
         catch (Exception ex)
         {
-            // 记录日志，但不抛出异常导致进程崩溃
+            LogService.Error(ex, "RouteMessageAsync execution failed");
             return new { error = "Execution failed", details = ex.Message };
         }
     }

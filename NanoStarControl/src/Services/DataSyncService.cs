@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Net.Http.Json;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.Messaging;
@@ -40,7 +39,7 @@ public class DataSyncService
             string url = $"{_appConfig.ServerUrl.TrimEnd('/')}/api/app/history" +
                          $"?module={module}&last_sync={lastSync}";
 
-            Debug.WriteLine($"[DataSyncService] Fetching: {url}");
+            LogService.Info($"Fetching history: {url}");
 
             var response = await client.GetAsync(url);
             response.EnsureSuccessStatusCode();
@@ -56,22 +55,22 @@ public class DataSyncService
             // 广播完成消息，供 ViewModel 刷新 UI
             WeakReferenceMessenger.Default.Send(new DataSyncedMessage(count));
 
-            Debug.WriteLine($"[DataSyncService] Synced {count} records (received {records.Count} from server)");
+            LogService.Info($"Synced {count} records (received {records.Count} from server)");
             return count;
         }
         catch (HttpRequestException ex)
         {
-            Debug.WriteLine($"[DataSyncService] HTTP error: {ex.Message}");
+            LogService.Warn($"History sync HTTP error: {ex.Message}");
             return -1;
         }
         catch (JsonException ex)
         {
-            Debug.WriteLine($"[DataSyncService] JSON parse error: {ex.Message}");
+            LogService.Error($"History sync JSON parse error: {ex.Message}");
             return -1;
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[DataSyncService] Unexpected error: {ex.Message}");
+            LogService.Error(ex, "History sync unexpected error");
             return -1;
         }
     }

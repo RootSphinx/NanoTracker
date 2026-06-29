@@ -20,6 +20,12 @@ public partial class ConfigItemViewModel : ObservableObject
     [ObservableProperty]
     private string currentValue;
 
+    [ObservableProperty]
+    private bool isPasswordMasked;
+
+    [ObservableProperty]
+    private string passwordToggleIcon = "eye.png";
+
     public ConfigItemViewModel(PropertyInfo property, AppConfig config, ConfigItemAttribute attribute)
     {
         _property = property;
@@ -27,9 +33,19 @@ public partial class ConfigItemViewModel : ObservableObject
         Title = attribute.Title;
         Description = attribute.Description;
         IsSecret = attribute.IsSecret;
-        
+
+        // 密码字段默认掩码
+        IsPasswordMasked = IsSecret;
+
         // 利用反射获取当前值
         CurrentValue = (string)_property.GetValue(_configInstance)!;
+    }
+
+    [RelayCommand]
+    private void TogglePasswordVisibility()
+    {
+        IsPasswordMasked = !IsPasswordMasked;
+        PasswordToggleIcon = IsPasswordMasked ? "eye.png" : "eye_slash.png";
     }
 
     // 将用户输入的新值写回 AppConfig
@@ -68,14 +84,18 @@ public partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private async Task SaveAllAsync()
     {
-        // 循环让每个条目将值写回 Preferences
+        var changedItems = new List<string>();
+
         foreach (var item in SettingsList)
         {
             item.SaveToConfig();
+            var displayValue = item.IsSecret ? "***" : item.CurrentValue;
+            changedItems.Add($"{item.Title}={displayValue}");
         }
 
-        // 弹窗提示或触发配置重启事件
+        LogService.Info($"用户保存了 {changedItems.Count} 项设置: {string.Join("; ", changedItems)}");
+
         await Shell.Current.DisplayAlert("成功", "系统配置已保存，部分设置将在下次网络重连时生效。", "确定");
-        await Shell.Current.GoToAsync(".."); // 返回上一页
+        await Shell.Current.GoToAsync("..");
     }
 }

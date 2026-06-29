@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -12,7 +11,7 @@ using NanoStarControl.Services;
 namespace NanoStarControl.ViewModels;
 
 // 实现 IRecipient 接口以接收广播
-public partial class TrackingViewModel : ObservableObject, IRecipient<ConnectionStateMessage>
+public partial class TrackingViewModel : ObservableObject, IRecipient<ConnectionStateMessage>, IRecipient<ConfigUpdatedMessage>
 {
     private readonly DatabaseService _databaseService;
     private readonly SignalRService _signalRService;
@@ -39,8 +38,30 @@ public partial class TrackingViewModel : ObservableObject, IRecipient<Connection
     [ObservableProperty]
     private string currentAddress = "";
 
-    public ObservableCollection<TrackingRecord> RecentSuccessRecords { get; } = new();
-    public ObservableCollection<RecordGroup> GroupedRecords { get; } = new();
+    [ObservableProperty]
+    private bool isTrackingEnabled;
+
+    [ObservableProperty]
+    private double distanceThreshold;
+
+    public string TrackingStatusText => IsTrackingEnabled ? "已启用" : "已停用";
+    public Color TrackingStatusColor => IsTrackingEnabled ? Color.FromArgb("#6A8759") : Color.FromArgb("#E53935");
+
+    // 弃用 ObservableCollection：每 Add 一次触发一次 CollectionView Layout。
+    // 改用 List + SetProperty 整体替换 —— N 条数据只触发布局 1 次
+    private List<TrackingRecord> _recentSuccessRecords = [];
+    public List<TrackingRecord> RecentSuccessRecords
+    {
+        get => _recentSuccessRecords;
+        set => SetProperty(ref _recentSuccessRecords, value);
+    }
+
+    private List<RecordGroup> _groupedRecords = [];
+    public List<RecordGroup> GroupedRecords
+    {
+        get => _groupedRecords;
+        set => SetProperty(ref _groupedRecords, value);
+    }
 
     public TrackingViewModel(DatabaseService databaseService, SignalRService signalRService, AppConfig appConfig)
     {
@@ -48,13 +69,23 @@ public partial class TrackingViewModel : ObservableObject, IRecipient<Connection
         _signalRService = signalRService;
         _appConfig = appConfig;
 
-        WeakReferenceMessenger.Default.Register(this);
+        WeakReferenceMessenger.Default.Register<ConnectionStateMessage>(this);
+        WeakReferenceMessenger.Default.Register<ConfigUpdatedMessage>(this);
         UpdateStatusText(_signalRService.CurrentState);
     }
 
     public void Receive(ConnectionStateMessage message)
     {
         UpdateStatusText(message.Value);
+    }
+
+    public void Receive(ConfigUpdatedMessage message)
+    {
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            IsTrackingEnabled = _appConfig.IsTrackingEnabled;
+            DistanceThreshold = _appConfig.DistanceThreshold;
+        });
     }
 
     private void UpdateStatusText(HubConnectionState state)
@@ -99,15 +130,18 @@ public partial class TrackingViewModel : ObservableObject, IRecipient<Connection
             if (_lastGeoResponse != null)
             {
                 CurrentIpAddress = _lastGeoResponse.ip;
+                LogService.Info($"公网IP获取成功: {_lastGeoResponse.ip}, 归属: {_lastGeoResponse.region}, ISP: {_lastGeoResponse.isp}");
             }
             else
             {
                 CurrentIpAddress = "获取失败";
+                LogService.Warn("IP API 返回空数据");
             }
         }
-        catch
+        catch (Exception ex)
         {
             CurrentIpAddress = "网络异常";
+            LogService.Warn($"IP API lookup failed: {ex.Message}");
         }
 
         // 第 2 步：检测 GPS 并获取高精度位置；失败则用 IP 定位兜底
@@ -121,6 +155,7 @@ public partial class TrackingViewModel : ObservableObject, IRecipient<Connection
                 IsGpsEnabled = true;
                 GpsStatusText = "已开启";
                 CurrentLocation = $"{location.Latitude:F6}, {location.Longitude:F6} (±{location.Accuracy:F1}m)";
+                LogService.Info($"GPS定位成功: {location.Latitude:F6},{location.Longitude:F6} 精度{location.Accuracy:F1}m");
                 _ = ResolveAddressAsync(location.Latitude, location.Longitude);
                 return;
             }
@@ -132,27 +167,32 @@ public partial class TrackingViewModel : ObservableObject, IRecipient<Connection
                 IsGpsEnabled = true;
                 GpsStatusText = "已开启 (缓存)";
                 CurrentLocation = $"{lastKnown.Latitude:F6}, {lastKnown.Longitude:F6}";
+                LogService.Info($"GPS无信号，使用缓存位置: {lastKnown.Latitude:F6},{lastKnown.Longitude:F6}");
                 _ = ResolveAddressAsync(lastKnown.Latitude, lastKnown.Longitude);
                 return;
             }
 
             // GPS 无信号，用 IP 地理定位兜底
+            LogService.Warn("GPS无信号且无缓存，降级为IP定位");
             SetIpFallbackLocation("无信号");
         }
         catch (FeatureNotEnabledException)
         {
+            LogService.Warn("GPS feature not enabled");
             IsGpsEnabled = false;
             GpsStatusText = "已关闭";
             SetIpFallbackLocation("已关闭");
         }
         catch (PermissionException)
         {
+            LogService.Warn("GPS permission denied");
             IsGpsEnabled = false;
             GpsStatusText = "无权限";
             SetIpFallbackLocation("无权限");
         }
-        catch
+        catch (Exception ex)
         {
+            LogService.Error(ex, "GPS location error");
             IsGpsEnabled = false;
             GpsStatusText = "未知";
             SetIpFallbackLocation("未知");
@@ -189,12 +229,17 @@ public partial class TrackingViewModel : ObservableObject, IRecipient<Connection
             if (geo is { status: 0, result: not null })
             {
                 var addr = geo.result.formatted_addresses?.recommend ?? geo.result.address;
+                LogService.Info($"逆地理编码成功: ({lat:F6},{lng:F6}) → {addr}");
                 MainThread.BeginInvokeOnMainThread(() => CurrentAddress = addr);
             }
+            else
+            {
+                LogService.Warn($"逆地理编码返回异常 status={geo?.status}: {geo?.message}");
+            }
         }
-        catch
+        catch (Exception ex)
         {
-            // 逆地理编码失败不阻塞主流程
+            LogService.Warn($"Reverse geocoding failed: {ex.Message}");
         }
     }
 
@@ -203,41 +248,49 @@ public partial class TrackingViewModel : ObservableObject, IRecipient<Connection
     {
         await RefreshDeviceInfoAsync();
 
-        // 从 SQLite 加载访客记录
+        // 同步服务器下发的追踪配置
+        IsTrackingEnabled = _appConfig.IsTrackingEnabled;
+        DistanceThreshold = _appConfig.DistanceThreshold;
+
+        // 从 SQLite 加载访客记录（后台线程处理，避免 UI 卡顿）
         try
         {
-            var records = await _databaseService.GetAllRecordsDescAsync();
-            TotalSuccessCount = records.Count(r => r.IsSuccess);
+            var records = await _databaseService.GetAllRecordsDescAsync().ConfigureAwait(false);
 
-            var successRecords = records.Where(r => r.IsSuccess).Take(10).ToList();
-            RecentSuccessRecords.Clear();
-            foreach (var r in successRecords)
-            {
-                RecentSuccessRecords.Add(new TrackingRecord(
-                    r.RequestId,
-                    r.IpAddress,
-                    r.Distance,
+            // 以下全部在后台线程完成：统计、分组、构造 ViewModel
+            var totalSuccess = records.Count(r => r.IsSuccess);
+
+            var successRecords = records.Where(r => r.IsSuccess).Take(10).Select(r =>
+                new TrackingRecord(
+                    r.RequestId, r.IpAddress, r.Distance,
                     DateTimeOffset.FromUnixTimeMilliseconds(r.Timestamp).ToLocalTime().ToString("MM-dd HH:mm:ss"),
-                    r.IsSuccess));
-            }
+                    r.IsSuccess, r.Comment)).ToList();
 
-            // 按日期分组
             var grouped = records
                 .GroupBy(r => DateTimeOffset.FromUnixTimeMilliseconds(r.Timestamp).ToLocalTime().ToString("yyyy-MM-dd"))
                 .Select(g => new RecordGroup(g.Key, g.Select(r => new TrackingRecord(
-                    r.RequestId,
-                    r.IpAddress,
-                    r.Distance,
+                    r.RequestId, r.IpAddress, r.Distance,
                     DateTimeOffset.FromUnixTimeMilliseconds(r.Timestamp).ToLocalTime().ToString("HH:mm:ss"),
-                    r.IsSuccess)).ToList()))
+                    r.IsSuccess, r.Comment)).ToList()))
                 .ToList();
 
-            GroupedRecords.Clear();
-            foreach (var group in grouped)
+            // 整列赋值，只触发一次 Layout，不再逐条 Add
+            await MainThread.InvokeOnMainThreadAsync(() =>
             {
-                GroupedRecords.Add(group);
-            }
+                TotalSuccessCount = totalSuccess;
+                RecentSuccessRecords = successRecords;
+                GroupedRecords = grouped;
+            });
         }
-        catch { }
+        catch (Exception ex)
+        {
+            LogService.Error(ex, "LoadRealData failed");
+        }
+    }
+
+    partial void OnIsTrackingEnabledChanged(bool value)
+    {
+        OnPropertyChanged(nameof(TrackingStatusText));
+        OnPropertyChanged(nameof(TrackingStatusColor));
     }
 }

@@ -7,10 +7,22 @@
     FlyoutBehavior="Flyout"> 
     <!-- 开启侧边抽屉菜单 -->
 
-    <!-- 配置侧边栏头部 (可选, 放一个头像或名字) -->
+    <!-- 侧边栏头部：图片铺满背景 + 文字叠放 -->
     <Shell.FlyoutHeader>
-        <Grid HeightRequest="150" BackgroundColor="#2B2D30" Padding="20">
-            <Label Text="NanoStar" TextColor="White" FontSize="18" VerticalOptions="End" FontAttributes="Bold" />
+        <Grid HeightRequest="220" BackgroundColor="#2B2D30">
+            <!-- 背景图片铺满整个头部 -->
+            <Image Source="head_icon.jpg"
+                   Aspect="AspectFill"
+                   VerticalOptions="Fill"
+                   HorizontalOptions="Fill" />
+            <!-- 文字叠放在图片上方 -->
+            <Label Text="NanoStar"
+                   TextColor="Black"
+                   FontSize="20"
+                   VerticalOptions="End"
+                   HorizontalOptions="Start"
+                   FontAttributes="Bold"
+                   Margin="0,0,0,20" />
         </Grid>
     </Shell.FlyoutHeader>
 </Shell>

@@ -36,9 +36,9 @@ public partial class DashboardPage : ContentPage
                 timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
             });
         }
-        catch
+        catch (Exception ex)
         {
-            // 静默失败，不阻塞页面渲染
+            LogService.Warn($"Dashboard sync config request failed: {ex.Message}");
         }
     }
 }

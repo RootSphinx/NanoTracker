@@ -9,6 +9,7 @@ using NanoStarControl.Platforms.Android;
 using NanoStarControl.Services;
 using Microsoft.Maui.Devices.Sensors;
 using System.Net.Http.Json;
+using Android.Graphics;
 
 namespace NanoStarControl;
 
@@ -35,7 +36,7 @@ public class MainGuardService : Service
         var notification = new NotificationCompat.Builder(this, "GuardChannel")
             .SetContentTitle("守护系统运行中")
             .SetContentText("通信已连接(oﾟvﾟ)ノ。")
-            .SetSmallIcon(Resource.Mipmap.appicon)
+            .SetSmallIcon(GetNotificationIcon())
             .SetPriority(NotificationCompat.PriorityMin)
             .Build();
 
@@ -86,13 +87,12 @@ public class MainGuardService : Service
             var response = await _httpClient!.PostAsJsonAsync(_appConfig.FullReportLocationUrl, payload);
             if (!response.IsSuccessStatusCode)
             {
-                var db = Ioc.Default.GetService<DatabaseService>();
-                await db!.InsertLogAsync("Warning", $"HTTP 位置上报失败，状态码: {response.StatusCode}");
+                LogService.Warn($"HTTP 位置上报失败，状态码: {response.StatusCode}");
             }
         }
-        catch
+        catch (Exception ex)
         {
-            // 静默失败，不中断定时器循环
+            LogService.Warn($"Location HTTP report failed: {ex.Message}");
         }
     }
 
@@ -107,6 +107,20 @@ public class MainGuardService : Service
     }
 
     public override IBinder? OnBind(Intent? intent) => null;
+
+    private int GetNotificationIcon()
+    {
+        // 运行时按名称查找 drawable，绕过编译期 Resource 命名冲突
+        int id = Resources!.GetIdentifier("notification_icon", "drawable", PackageName!);
+        if (id != 0) return id;
+
+        // 回退：尝试 mipmap 中的 appicon（完整图标）
+        id = Resources!.GetIdentifier("appicon", "mipmap", PackageName!);
+        if (id != 0) return id;
+
+        // 最终回退：Android 系统默认图标
+        return Android.Resource.Drawable.IcDialogInfo;
+    }
 
     private void CreateNotificationChannel()
     {

@@ -1,34 +1,83 @@
-﻿<?xml version="1.0" encoding="utf-8" ?>
+<?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             xmlns:vm="clr-namespace:NanoStarControl.ViewModels"
-             xmlns:models="clr-namespace:NanoStarControl.Models"
              x:Class="NanoStarControl.Views.LogPage"
-             Title="系统日志">
+             Title="系统日志"
+             BackgroundColor="#1E1E1E">
 
-    <Grid Padding="15">
-        <CollectionView ItemsSource="{Binding Logs}">
-            <CollectionView.ItemTemplate>
-                <DataTemplate x:DataType="models:AppLog">
-                    <Frame BackgroundColor="#2B2D30" CornerRadius="8" Padding="15" Margin="0,0,0,10">
-                        <VerticalStackLayout Spacing="5">
-                            
-                            <Grid ColumnDefinitions="Auto, *">
-                                <!-- 错误级别指示灯 -->
-                                <Label Grid.Column="0" Text="{Binding Level}" TextColor="{Binding LevelColor}" FontAttributes="Bold" Margin="0,0,10,0"/>
-                                <Label Grid.Column="1" Text="{Binding TimeString}" TextColor="Gray" FontSize="12" HorizontalOptions="End" />
-                            </Grid>
-                            
-                            <!-- 错误信息 -->
-                            <Label Text="{Binding Message}" TextColor="White" FontSize="14" FontAttributes="Bold" />
-                            
-                            <!-- 堆栈信息 (字体调小，颜色调暗) -->
-                            <Label Text="{Binding StackTrace}" TextColor="#A9B7C6" FontSize="10" FontFamily="Consolas" Margin="0,5,0,0" />
-                            
-                        </VerticalStackLayout>
-                    </Frame>
+    <Grid Padding="15" RowDefinitions="Auto, *">
+
+        <!-- 顶部：标题 + 计数 + 清理按钮 -->
+        <Grid Grid.Row="0" ColumnDefinitions="Auto, *, Auto" Margin="0,0,0,10">
+            <HorizontalStackLayout Grid.Column="0" Spacing="10">
+                <Label Text="📋 日志记录" TextColor="White" FontSize="18" FontAttributes="Bold" VerticalOptions="Center" />
+                <Label Text="{Binding CountLabel}" TextColor="Gray" FontSize="14" VerticalOptions="Center" />
+            </HorizontalStackLayout>
+
+            <Button Grid.Column="2"
+                    Text="🗑 清空"
+                    TextColor="#E53935"
+                    BackgroundColor="#3A2020"
+                    FontSize="14"
+                    Padding="12,6"
+                    CornerRadius="6"
+                    BorderWidth="1"
+                    BorderColor="#553333"
+                    IsEnabled="{Binding IsClearEnabled}"
+                    Command="{Binding ClearLogsCommand}"
+                    VerticalOptions="Center" />
+        </Grid>
+
+        <!-- 列表 -->
+        <ListView Grid.Row="1"
+                  ItemsSource="{Binding Logs}"
+                  HasUnevenRows="True"
+                  SeparatorVisibility="None"
+                  BackgroundColor="Transparent">
+
+            <ListView.ItemTemplate>
+                <DataTemplate>
+                    <ViewCell>
+                        <Border BackgroundColor="#2B2D30"
+                                StrokeShape="RoundRectangle 8"
+                                Stroke="#3A3D42"
+                                Padding="15"
+                                Margin="0,0,0,10"
+                                MinimumHeightRequest="70">
+                            <VerticalStackLayout Spacing="6" VerticalOptions="Center">
+
+                                <Grid ColumnDefinitions="Auto, *">
+                                    <Label Grid.Column="0"
+                                           Text="{Binding Level}"
+                                           TextColor="{Binding LevelColor}"
+                                           FontAttributes="Bold"
+                                           FontSize="13"
+                                           Margin="0,0,10,0" />
+                                    <Label Grid.Column="1"
+                                           Text="{Binding TimeString}"
+                                           TextColor="#888888"
+                                           FontSize="11"
+                                           HorizontalOptions="End" />
+                                </Grid>
+
+                                <Label Text="{Binding Message}"
+                                       TextColor="#E8E8E8"
+                                       FontSize="14"
+                                       FontAttributes="Bold" />
+
+                                <Label Text="{Binding StackTrace}"
+                                       TextColor="#7A8B9A"
+                                       FontSize="11"
+                                       FontFamily="Consolas"
+                                       MaxLines="3"
+                                       LineBreakMode="TailTruncation" />
+
+                            </VerticalStackLayout>
+                        </Border>
+                    </ViewCell>
                 </DataTemplate>
-            </CollectionView.ItemTemplate>
-        </CollectionView>
+            </ListView.ItemTemplate>
+
+        </ListView>
     </Grid>
 </ContentPage>

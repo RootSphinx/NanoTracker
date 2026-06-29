@@ -12,17 +12,18 @@
             <!-- 左侧/居中标题 -->
             <Label Grid.Column="0" 
                    Text="NanoStar 控制台" 
-                   TextColor="White" 
+                   TextColor="Black" 
                    FontSize="18" 
                    FontAttributes="Bold" 
                    VerticalOptions="Center" 
                    Margin="10,0,0,0"/>
             
-            <!-- 右侧纯图标按钮 -->
-            <ImageButton Grid.Column="1" 
-                         Source="settings_gear.png" 
-                         WidthRequest="24" 
-                         HeightRequest="24"
+            <!-- 右侧纯图标按钮（与抽屉菜单按钮大小相近） -->
+            <ImageButton Grid.Column="1"
+                         Source="settings_gear.png"
+                         WidthRequest="16"
+                         HeightRequest="16"
+                         Aspect="AspectFit"
                          Margin="0,0,15,0"
                          VerticalOptions="Center"
                          BackgroundColor="Transparent"
@@ -30,46 +31,108 @@
         </Grid>
     </Shell.TitleView>
 
-    <Grid RowDefinitions="0.3*, 0.7*" Padding="20">
-        <!-- 上方：LOGO 与 信息 -->
-        <VerticalStackLayout Grid.Row="0" HorizontalOptions="Center" VerticalOptions="Center" Spacing="10">
-            <Image Source="appicon.png" HeightRequest="100" WidthRequest="100" />
-            <Label Text="{Binding SystemStatus}" FontSize="14" TextColor="Gray" HorizontalOptions="Center" />
-            <Button Text="{Binding GuardToggleLabel}"
-                    Command="{Binding ToggleGuardCommand}"
-                    BackgroundColor="{Binding GuardButtonColor}"
-                    TextColor="White"
-                    CornerRadius="20"
-                    HeightRequest="44"
-                    WidthRequest="180"
-                    HorizontalOptions="Center" />
-        </VerticalStackLayout>
+    <ScrollView Padding="20">
+        <VerticalStackLayout Spacing="15">
 
-        <!-- 下方：动态生成的模块导航按钮 -->
-        <ScrollView Grid.Row="1">
-            <!-- FlexLayout 支持自动换行，Wrap="Wrap" -->
-            <FlexLayout BindableLayout.ItemsSource="{Binding Modules}" 
-                        Wrap="Wrap" 
-                        JustifyContent="SpaceBetween"
-                        AlignItems="Start">
-                
-                <BindableLayout.ItemTemplate>
-                    <DataTemplate x:DataType="core:ModuleItem">
-                        <!-- 每个动态生成的按钮占屏幕宽度的 48% 左右，实现两列布局 -->
-                        <Button Text="{Binding Name}" 
-                                ImageSource="{Binding Icon}" 
-                                ContentLayout="Top,10"
-                                HeightRequest="100"
-                                WidthRequest="160"
-                                Margin="0,0,0,15"
-                                BackgroundColor="#3C3F41"
+            <!-- ===== 上方：LOGO 与 信息 ===== -->
+            <!-- 图片独立 Fill，不受 Center 限制 -->
+            <Image Source="dashboard_banner.png"
+                   HorizontalOptions="Fill"
+                   Aspect="AspectFit" />
+
+            <!-- 双列状态栏：左=服务器状态 / 右=守护控制 -->
+            <Grid ColumnDefinitions="*, *" ColumnSpacing="12">
+
+                <!-- 左侧：服务器在线状态 -->
+                <Frame Grid.Column="0" BackgroundColor="#2B2D30" CornerRadius="10" Padding="15"
+                       BorderColor="Transparent">
+                    <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="4">
+                        <Label Text="服务器状态" FontSize="11" TextColor="#A9B7C6" />
+                        <Label Text="{Binding ServerStatus}" FontSize="16" FontAttributes="Bold"
+                               TextColor="{Binding ServerStatusColor}" />
+                    </VerticalStackLayout>
+                </Frame>
+
+                <!-- 右侧：守护按钮 + 状态文字 -->
+                <Frame Grid.Column="1" BackgroundColor="#2B2D30" CornerRadius="10" Padding="12"
+                       BorderColor="Transparent">
+                    <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="6">
+                        <Button Text="{Binding GuardToggleLabel}"
+                                Command="{Binding ToggleGuardCommand}"
+                                BackgroundColor="{Binding GuardButtonColor}"
                                 TextColor="White"
-                                Command="{Binding Source={RelativeSource AncestorType={x:Type vm:DashboardViewModel}}, Path=NavigateToModuleCommand}"
-                                CommandParameter="{Binding .}" />
+                                CornerRadius="20"
+                                HeightRequest="38"
+                                HorizontalOptions="Fill" />
+                        <Label Text="{Binding SystemStatus}"
+                               FontSize="11" TextColor="Gray"
+                               HorizontalOptions="Center" />
+                    </VerticalStackLayout>
+                </Frame>
+
+            </Grid>
+
+            <!-- ===== 下方：模块导航按钮（与上方相同的 Grid 双列模式） ===== -->
+            <VerticalStackLayout BindableLayout.ItemsSource="{Binding ModuleRows}" Spacing="12">
+
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate>
+                        <Grid ColumnDefinitions="*, *" ColumnSpacing="12">
+
+                            <!-- 左列按钮 -->
+                            <Frame Grid.Column="0"
+                                   BackgroundColor="#3C3F41"
+                                   CornerRadius="8"
+                                   Padding="12"
+                                   HeightRequest="100"
+                                   BorderColor="Transparent">
+                                <Frame.GestureRecognizers>
+                                    <TapGestureRecognizer
+                                        Command="{Binding Source={RelativeSource AncestorType={x:Type vm:DashboardViewModel}}, Path=NavigateToModuleCommand}"
+                                        CommandParameter="{Binding [0]}" />
+                                </Frame.GestureRecognizers>
+                                <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="8">
+                                    <Image Source="{Binding [0].Icon}"
+                                           WidthRequest="32"
+                                           HeightRequest="32"
+                                           HorizontalOptions="Center" />
+                                    <Label Text="{Binding [0].Name}"
+                                           TextColor="White"
+                                           FontSize="13"
+                                           HorizontalOptions="Center" />
+                                </VerticalStackLayout>
+                            </Frame>
+
+                            <!-- 右列按钮 -->
+                            <Frame Grid.Column="1"
+                                   BackgroundColor="#3C3F41"
+                                   CornerRadius="8"
+                                   Padding="12"
+                                   HeightRequest="100"
+                                   BorderColor="Transparent">
+                                <Frame.GestureRecognizers>
+                                    <TapGestureRecognizer
+                                        Command="{Binding Source={RelativeSource AncestorType={x:Type vm:DashboardViewModel}}, Path=NavigateToModuleCommand}"
+                                        CommandParameter="{Binding [1]}" />
+                                </Frame.GestureRecognizers>
+                                <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="8">
+                                    <Image Source="{Binding [1].Icon}"
+                                           WidthRequest="32"
+                                           HeightRequest="32"
+                                           HorizontalOptions="Center" />
+                                    <Label Text="{Binding [1].Name}"
+                                           TextColor="White"
+                                           FontSize="13"
+                                           HorizontalOptions="Center" />
+                                </VerticalStackLayout>
+                            </Frame>
+
+                        </Grid>
                     </DataTemplate>
                 </BindableLayout.ItemTemplate>
-                
-            </FlexLayout>
-        </ScrollView>
-    </Grid>
+
+            </VerticalStackLayout>
+
+        </VerticalStackLayout>
+    </ScrollView>
 </ContentPage>

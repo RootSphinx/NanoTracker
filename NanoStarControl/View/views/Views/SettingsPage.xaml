@@ -18,12 +18,28 @@
                                 <Label Text="{Binding Title}" FontSize="16" FontAttributes="Bold" TextColor="White" />
                                 <Label Text="{Binding Description}" FontSize="12" TextColor="#A9B7C6" />
                                 
-                                <!-- 动态输入框：如果 IsSecret 为 true，自动变为密码掩码框 -->
-                                <Entry Text="{Binding CurrentValue}" 
-                                       IsPassword="{Binding IsSecret}"
-                                       BackgroundColor="#3C3F41" 
-                                       TextColor="White" 
-                                       Margin="0,10,0,0" />
+                                <!-- 动态输入框：密码字段带 👁 显示/隐藏切换 -->
+                                <Grid ColumnDefinitions="*, Auto"
+                                      BackgroundColor="#3C3F41"
+                                      Margin="0,10,0,0">
+                                    <Entry Grid.Column="0"
+                                           Text="{Binding CurrentValue}"
+                                           IsPassword="{Binding IsPasswordMasked}"
+                                           BackgroundColor="Transparent"
+                                           TextColor="White" />
+                                    <!-- 👁 切换按钮：仅在密码字段可见 -->
+                                    <Image Grid.Column="1"
+                                           Source="{Binding PasswordToggleIcon}"
+                                           WidthRequest="24"
+                                           HeightRequest="24"
+                                           VerticalOptions="Center"
+                                           Margin="0,0,10,0"
+                                           IsVisible="{Binding IsSecret}">
+                                        <Image.GestureRecognizers>
+                                            <TapGestureRecognizer Command="{Binding TogglePasswordVisibilityCommand}" />
+                                        </Image.GestureRecognizers>
+                                    </Image>
+                                </Grid>
                             </VerticalStackLayout>
                         </Frame>
                         

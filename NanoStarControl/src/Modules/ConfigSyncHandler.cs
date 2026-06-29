@@ -1,10 +1,12 @@
 using System.Text.Json;
+using CommunityToolkit.Mvvm.Messaging;
 using NanoStarControl.Interfaces;
+using NanoStarControl.Messages;
 using NanoStarControl.Services;
 
 namespace NanoStarControl.Modules;
 
-// 处理服务器下发的 UPDATE_CONFIG 指令，将配置写入本地 AppConfig
+// 接收服务端返回的 UPDATE_CONFIG，写入本地并广播通知 UI
 public class ConfigSyncHandler : IActionHandler
 {
     private readonly AppConfig _appConfig;
@@ -32,9 +34,8 @@ public class ConfigSyncHandler : IActionHandler
                 });
             }
 
-            // 逐一安全写入：字段不存在或类型不匹配则跳过，不中断整体
             if (dataElement.TryGetProperty("is_tracking_enabled", out var isEnabled) &&
-                isEnabled.ValueKind == JsonValueKind.True || isEnabled.ValueKind == JsonValueKind.False)
+                (isEnabled.ValueKind == JsonValueKind.True || isEnabled.ValueKind == JsonValueKind.False))
             {
                 _appConfig.IsTrackingEnabled = isEnabled.GetBoolean();
             }
@@ -44,6 +45,12 @@ public class ConfigSyncHandler : IActionHandler
             {
                 _appConfig.DistanceThreshold = threshold.GetDouble();
             }
+
+            // 记录更新时间戳，供后续 REQUEST_SYNC_CONFIG 使用
+            _appConfig.ConfigLastModified = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+            // 广播：通知 TrackingViewModel 等监听者刷新显示
+            WeakReferenceMessenger.Default.Send(new ConfigUpdatedMessage());
 
             return Task.FromResult<object?>(new
             {
@@ -59,6 +66,7 @@ public class ConfigSyncHandler : IActionHandler
         }
         catch (Exception ex)
         {
+            LogService.Error(ex, "ConfigSyncHandler failed");
             return Task.FromResult<object?>(new
             {
                 action = "CONFIG_ACK",
