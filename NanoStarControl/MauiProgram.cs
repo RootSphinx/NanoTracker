@@ -33,6 +33,7 @@ public static class MauiProgram
 		builder.Services.AddSingleton<PermissionService>();
 		builder.Services.AddSingleton<LogService>();
 		builder.Services.AddSingleton<VisitorRecordSubscriber>();
+			builder.Services.AddSingleton<LocalNotificationService>();
 		// 在 MauiProgram.cs 中添加：
 		builder.Services.AddTransient<DashboardPage>();
 		builder.Services.AddTransient<DashboardViewModel>();

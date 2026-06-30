@@ -46,11 +46,23 @@
                 <!-- 左侧：服务器在线状态 -->
                 <Frame Grid.Column="0" BackgroundColor="#2B2D30" CornerRadius="10" Padding="15"
                        BorderColor="Transparent">
-                    <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="4">
-                        <Label Text="服务器状态" FontSize="11" TextColor="#A9B7C6" />
+                    <HorizontalStackLayout HorizontalOptions="Center" Spacing="8">
+                    <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="6">
+                       
+                            <Label Text="服务器状态" FontSize="11" TextColor="#A9B7C6"
+                                   VerticalOptions="Center" />
+ 
                         <Label Text="{Binding ServerStatus}" FontSize="16" FontAttributes="Bold"
-                               TextColor="{Binding ServerStatusColor}" />
+                               TextColor="{Binding ServerStatusColor}" HorizontalOptions="Center" />
+  
+               
                     </VerticalStackLayout>
+                        <Button Text="⟳" FontSize="14"
+                                Command="{Binding ReconnectCommand}"
+                                BackgroundColor="#3C3F41" TextColor="#E8BF6A"
+                                CornerRadius="12" HeightRequest="28" WidthRequest="28"
+                                Padding="0" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
                 </Frame>
 
                 <!-- 右侧：守护按钮 + 状态文字 -->

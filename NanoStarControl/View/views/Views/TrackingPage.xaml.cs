@@ -8,6 +8,7 @@ public partial class TrackingPage : ContentPage
 {
     private readonly TrackingViewModel _viewModel;
     private readonly DataSyncService _dataSyncService;
+    private bool _firstAppearing = true;
 
     public TrackingPage(TrackingViewModel viewModel, DataSyncService dataSyncService)
     {
@@ -17,17 +18,22 @@ public partial class TrackingPage : ContentPage
         BindingContext = _viewModel;
     }
 
-    protected override void OnAppearing()
+    protected override async void OnAppearing()
     {
         base.OnAppearing();
 
-        // 第 1 步：从服务器拉取上次同步后遗漏的访客记录（填补离线通知造成的 SQLite 断层）
-        Task.Run(async () => await _dataSyncService.SyncHistoricalDataAsync("tracking"));
-
-        // 第 2 步：从本地 SQLite 加载最新数据刷新列表
-        if (_viewModel.LoadRealDataCommand.CanExecute(null))
+        // 首次进入：获取 IP + GPS 位置
+        if (_firstAppearing)
         {
-            _viewModel.LoadRealDataCommand.Execute(null);
+            _firstAppearing = false;
+            if (_viewModel.RefreshLocationCommand.CanExecute(null))
+                _viewModel.RefreshLocationCommand.Execute(null);
         }
+
+        // 先同步服务器遗漏/更新数据，完成后再刷新本地列表
+        await _dataSyncService.SyncHistoricalDataAsync("tracking");
+
+        if (_viewModel.LoadRealDataCommand.CanExecute(null))
+            await _viewModel.LoadRealDataCommand.ExecuteAsync(null);
     }
 }

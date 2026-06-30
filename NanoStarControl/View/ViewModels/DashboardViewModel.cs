@@ -73,8 +73,8 @@ public partial class DashboardViewModel : ObservableObject, IRecipient<GuardServ
         {
             ServerStatus = message.Value switch
             {
-                HubConnectionState.Connected => "服务器已连接",
-                HubConnectionState.Reconnecting => "重新连接中...",
+                HubConnectionState.Connected => "已连接",
+                HubConnectionState.Reconnecting => "重连中...",
                 HubConnectionState.Disconnected => "未连接",
                 _ => "未知"
             };
@@ -109,7 +109,7 @@ public partial class DashboardViewModel : ObservableObject, IRecipient<GuardServ
         if (!fgGranted)
         {
             LogService.Warn("Guard start blocked: foreground permissions not granted");
-            await Shell.Current.DisplayAlert("权限不足", "定位和通知权限是守护运行的必要条件，请在设置中授权。", "确定");
+            await Shell.Current.DisplayAlertAsync("权限不足", "定位和通知权限是守护运行的必要条件，请在设置中授权。", "确定");
             return;
         }
 
@@ -117,7 +117,7 @@ public partial class DashboardViewModel : ObservableObject, IRecipient<GuardServ
 #if ANDROID
         if (!BatteryOptimizationHelper.IsIgnoringBatteryOptimizations(Android.App.Application.Context))
         {
-            bool userAgreed = await Shell.Current.DisplayAlert(
+            bool userAgreed = await Shell.Current.DisplayAlertAsync(
                 "保持后台连接",
                 "为防止手机休眠后断线，建议将本 App 加入电池优化白名单。\n\n点击「去设置」后，在列表中找到本 App，选择「无限制」。",
                 "去设置",
@@ -136,7 +136,7 @@ public partial class DashboardViewModel : ObservableObject, IRecipient<GuardServ
         bool hasBg = await _permissionService.HasBackgroundLocationPermissionAsync();
         if (!hasBg)
         {
-            bool userAgreed = await Shell.Current.DisplayAlert(
+            bool userAgreed = await Shell.Current.DisplayAlertAsync(
                 "后台定位授权",
                 "为确保在后台也能获取位置，需要「始终允许」定位权限。\n\n点击下一步后，系统将弹出权限对话框。",
                 "下一步",
@@ -216,5 +216,25 @@ public partial class DashboardViewModel : ObservableObject, IRecipient<GuardServ
     private async Task GoToSettingsAsync()
     {
         await Shell.Current.GoToAsync(nameof(SettingsPage));
+    }
+
+    [RelayCommand]
+    private async Task ReconnectAsync()
+    {
+        LogService.Info("Dashboard: 手动重连...");
+        ServerStatus = "重连中...";
+        ServerStatusColor = Color.FromArgb("#E8BF6A");
+
+        try
+        {
+            await _signalRService.StopAsync();
+            await _signalRService.StartAsync(
+                IPlatformApplication.Current!.Services.GetRequiredService<AppConfig>().ServerUrl,
+                IPlatformApplication.Current!.Services.GetRequiredService<AppConfig>().Token);
+        }
+        catch (Exception ex)
+        {
+            LogService.Error(ex, "Reconnect failed");
+        }
     }
 }

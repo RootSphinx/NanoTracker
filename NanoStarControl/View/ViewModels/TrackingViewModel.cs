@@ -11,11 +11,16 @@ using NanoStarControl.Services;
 namespace NanoStarControl.ViewModels;
 
 // 实现 IRecipient 接口以接收广播
-public partial class TrackingViewModel : ObservableObject, IRecipient<ConnectionStateMessage>, IRecipient<ConfigUpdatedMessage>
+public partial class TrackingViewModel : ObservableObject,
+    IRecipient<ConnectionStateMessage>,
+    IRecipient<ConfigUpdatedMessage>,
+    IRecipient<DeviceLocationUpdatedMessage>,
+    IRecipient<NewVisitorArrivedMessage>
 {
     private readonly DatabaseService _databaseService;
     private readonly SignalRService _signalRService;
     private readonly AppConfig _appConfig;
+    private readonly DataSyncService _dataSyncService;
 
     [ObservableProperty]
     private int totalSuccessCount;
@@ -44,8 +49,10 @@ public partial class TrackingViewModel : ObservableObject, IRecipient<Connection
     [ObservableProperty]
     private double distanceThreshold;
 
-    public string TrackingStatusText => IsTrackingEnabled ? "已启用" : "已停用";
-    public Color TrackingStatusColor => IsTrackingEnabled ? Color.FromArgb("#6A8759") : Color.FromArgb("#E53935");
+    public string TrackingStatusText => DistanceThreshold == -1 ? "未连接" :
+                                         IsTrackingEnabled ? "已启用" : "已停用";
+    public Color TrackingStatusColor => DistanceThreshold == -1 ? Color.FromArgb("#E53935") :
+                                          IsTrackingEnabled ? Color.FromArgb("#6A8759") : Color.FromArgb("#E53935");
 
     // 弃用 ObservableCollection：每 Add 一次触发一次 CollectionView Layout。
     // 改用 List + SetProperty 整体替换 —— N 条数据只触发布局 1 次
@@ -56,6 +63,7 @@ public partial class TrackingViewModel : ObservableObject, IRecipient<Connection
         set => SetProperty(ref _recentSuccessRecords, value);
     }
 
+    private List<VisitorRecord> _allRecords = [];
     private List<RecordGroup> _groupedRecords = [];
     public List<RecordGroup> GroupedRecords
     {
@@ -63,20 +71,63 @@ public partial class TrackingViewModel : ObservableObject, IRecipient<Connection
         set => SetProperty(ref _groupedRecords, value);
     }
 
-    public TrackingViewModel(DatabaseService databaseService, SignalRService signalRService, AppConfig appConfig)
+    public enum RecordFilter { All, Success, Fail }
+
+    [ObservableProperty]
+    private RecordFilter _filterMode = RecordFilter.All;
+
+    public string FilterLabel => FilterMode switch
+    {
+        RecordFilter.Success => "仅成功",
+        RecordFilter.Fail => "仅失败",
+        _ => "全部"
+    };
+
+    public TrackingViewModel(DatabaseService databaseService, SignalRService signalRService, AppConfig appConfig, DataSyncService dataSyncService)
     {
         _databaseService = databaseService;
         _signalRService = signalRService;
         _appConfig = appConfig;
+        _dataSyncService = dataSyncService;
 
         WeakReferenceMessenger.Default.Register<ConnectionStateMessage>(this);
         WeakReferenceMessenger.Default.Register<ConfigUpdatedMessage>(this);
-        UpdateStatusText(_signalRService.CurrentState);
+        WeakReferenceMessenger.Default.Register<DeviceLocationUpdatedMessage>(this);
+        WeakReferenceMessenger.Default.Register<NewVisitorArrivedMessage>(this);
+
+        // 初始状态
+        GuardStatus = _signalRService.CurrentState switch
+        {
+            HubConnectionState.Connected => "已连接到服务器 (在线)",
+            HubConnectionState.Reconnecting => "尝试重新连接服务器...",
+            _ => "与服务器断开 (离线)"
+        };
+        if (_signalRService.CurrentState == HubConnectionState.Disconnected)
+        {
+            IsTrackingEnabled = false;
+            DistanceThreshold = -1;
+        }
     }
 
     public void Receive(ConnectionStateMessage message)
     {
-        UpdateStatusText(message.Value);
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            GuardStatus = message.Value switch
+            {
+                HubConnectionState.Connected => "已连接到服务器 (在线)",
+                HubConnectionState.Reconnecting => "尝试重新连接服务器...",
+                HubConnectionState.Disconnected => "与服务器断开 (离线)",
+                _ => "未知状态"
+            };
+
+            // 断连时重置追踪开关和阈值，直到下次 UPDATE_CONFIG 下发恢复
+            if (message.Value == HubConnectionState.Disconnected)
+            {
+                IsTrackingEnabled = false;
+                DistanceThreshold = -1;
+            }
+        });
     }
 
     public void Receive(ConfigUpdatedMessage message)
@@ -85,20 +136,6 @@ public partial class TrackingViewModel : ObservableObject, IRecipient<Connection
         {
             IsTrackingEnabled = _appConfig.IsTrackingEnabled;
             DistanceThreshold = _appConfig.DistanceThreshold;
-        });
-    }
-
-    private void UpdateStatusText(HubConnectionState state)
-    {
-        MainThread.BeginInvokeOnMainThread(() =>
-        {
-            GuardStatus = state switch
-            {
-                HubConnectionState.Connected => "已连接到服务器 (在线)",
-                HubConnectionState.Reconnecting => "尝试重新连接服务器...",
-                HubConnectionState.Disconnected => "与服务器断开 (离线)",
-                _ => "未知状态"
-            };
         });
     }
 
@@ -246,35 +283,25 @@ public partial class TrackingViewModel : ObservableObject, IRecipient<Connection
     [RelayCommand]
     private async Task LoadRealDataAsync()
     {
-        await RefreshDeviceInfoAsync();
-
-        // 同步服务器下发的追踪配置
-        IsTrackingEnabled = _appConfig.IsTrackingEnabled;
-        DistanceThreshold = _appConfig.DistanceThreshold;
+        // 仅在已连接状态下同步服务器配置；断连时保持 DistanceThreshold=-1 的"未连接"状态
+        if (_signalRService.CurrentState == HubConnectionState.Connected)
+        {
+            IsTrackingEnabled = _appConfig.IsTrackingEnabled;
+            DistanceThreshold = _appConfig.DistanceThreshold;
+        }
 
         // 从 SQLite 加载访客记录（后台线程处理，避免 UI 卡顿）
         try
         {
             var records = await _databaseService.GetAllRecordsDescAsync().ConfigureAwait(false);
+            _allRecords = records;
 
-            // 以下全部在后台线程完成：统计、分组、构造 ViewModel
             var totalSuccess = records.Count(r => r.IsSuccess);
 
-            var successRecords = records.Where(r => r.IsSuccess).Take(10).Select(r =>
-                new TrackingRecord(
-                    r.RequestId, r.IpAddress, r.Distance,
-                    DateTimeOffset.FromUnixTimeMilliseconds(r.Timestamp).ToLocalTime().ToString("MM-dd HH:mm:ss"),
-                    r.IsSuccess, r.Comment)).ToList();
+            var successRecords = records.Where(r => r.IsSuccess).Take(10).Select(ToTrackingRecord).ToList();
 
-            var grouped = records
-                .GroupBy(r => DateTimeOffset.FromUnixTimeMilliseconds(r.Timestamp).ToLocalTime().ToString("yyyy-MM-dd"))
-                .Select(g => new RecordGroup(g.Key, g.Select(r => new TrackingRecord(
-                    r.RequestId, r.IpAddress, r.Distance,
-                    DateTimeOffset.FromUnixTimeMilliseconds(r.Timestamp).ToLocalTime().ToString("HH:mm:ss"),
-                    r.IsSuccess, r.Comment)).ToList()))
-                .ToList();
+            var grouped = BuildGroupedRecords(records);
 
-            // 整列赋值，只触发一次 Layout，不再逐条 Add
             await MainThread.InvokeOnMainThreadAsync(() =>
             {
                 TotalSuccessCount = totalSuccess;
@@ -288,9 +315,132 @@ public partial class TrackingViewModel : ObservableObject, IRecipient<Connection
         }
     }
 
+    private static TrackingRecord ToTrackingRecord(VisitorRecord r) =>
+        new(r.RequestId, r.IpAddress, r.Distance,
+            DateTimeOffset.FromUnixTimeMilliseconds(r.Timestamp).ToLocalTime().ToString("MM-dd HH:mm:ss"),
+            r.IsSuccess, r.Comment,
+            r.VisitorLatitude, r.VisitorLongitude, r.VisitorAddress,
+            r.DeviceLatitude, r.DeviceLongitude,
+            r.DeviceAddress);
+
+    private static List<RecordGroup> BuildGroupedRecords(List<VisitorRecord> records)
+    {
+        return records
+            .GroupBy(r => DateTimeOffset.FromUnixTimeMilliseconds(r.Timestamp).ToLocalTime().ToString("yyyy-MM-dd"))
+            .Select(g => new RecordGroup(g.Key, g.Select(ToTrackingRecord).ToList()))
+            .ToList();
+    }
+
+    private void ApplyFilter()
+    {
+        var filtered = FilterMode switch
+        {
+            RecordFilter.Success => _allRecords.Where(r => r.IsSuccess).ToList(),
+            RecordFilter.Fail => _allRecords.Where(r => !r.IsSuccess).ToList(),
+            _ => _allRecords
+        };
+        GroupedRecords = BuildGroupedRecords(filtered);
+    }
+
+    [RelayCommand]
+    private void ShowAllRecords() { FilterMode = RecordFilter.All; ApplyFilter(); }
+
+    [RelayCommand]
+    private void ShowSuccessOnly() { FilterMode = RecordFilter.Success; ApplyFilter(); }
+
+    [RelayCommand]
+    private void ShowFailOnly() { FilterMode = RecordFilter.Fail; ApplyFilter(); }
+
+    [RelayCommand]
+    private async Task RefreshLocationAsync()
+    {
+        CurrentLocation = "获取中...";
+        CurrentAddress = "";
+        await RefreshDeviceInfoAsync();
+    }
+
+    [RelayCommand]
+    private async Task SyncHistoryAsync()
+    {
+        try
+        {
+            LogService.Info("Tracking: 手动同步历史记录...");
+            var count = await _dataSyncService.SyncHistoricalDataAsync("tracking");
+            if (count > 0)
+                LogService.Info($"Tracking: 同步了 {count} 条新记录");
+            else if (count == 0)
+                LogService.Info("Tracking: 无新记录");
+        }
+        catch (Exception ex)
+        {
+            LogService.Error(ex, "SyncHistory failed");
+        }
+        // 无论有无新数据，刷新本地列表
+        if (LoadRealDataCommand.CanExecute(null))
+            await LoadRealDataCommand.ExecuteAsync(null);
+    }
+
     partial void OnIsTrackingEnabledChanged(bool value)
     {
         OnPropertyChanged(nameof(TrackingStatusText));
         OnPropertyChanged(nameof(TrackingStatusColor));
+    }
+
+    partial void OnDistanceThresholdChanged(double value)
+    {
+        OnPropertyChanged(nameof(TrackingStatusText));
+        OnPropertyChanged(nameof(TrackingStatusColor));
+    }
+
+    public void Receive(DeviceLocationUpdatedMessage message)
+    {
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            var sourceLabel = message.Value switch
+            {
+                "gps" => "GPS",
+                "cached" => "GPS(缓存)",
+                "ip_fallback" => "IP定位",
+                _ => message.Value
+            };
+            CurrentLocation = $"{message.Latitude:F6}, {message.Longitude:F6} "
+                            + $"(±{message.Accuracy:F0}m, {sourceLabel})";
+        });
+    }
+
+    public void Receive(NewVisitorArrivedMessage message)
+    {
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            var vr = message.Value;
+
+            // 评论通知（无坐标、距离为0）→ 仅更新已有记录的评论字段
+            bool isCommentOnly = !string.IsNullOrEmpty(vr.Comment)
+                && vr.Distance == 0
+                && vr.VisitorLatitude == null
+                && vr.DeviceLatitude == null;
+
+            if (isCommentOnly)
+            {
+                var existing = _allRecords.FirstOrDefault(r => r.RequestId == vr.RequestId);
+                if (existing != null)
+                {
+                    existing.Comment = vr.Comment;
+                    ApplyFilter();
+                }
+            }
+            else
+            {
+                _allRecords.Insert(0, vr);
+                ApplyFilter();
+                if (vr.IsSuccess)
+                {
+                    TotalSuccessCount++;
+                    RecentSuccessRecords = _allRecords
+                        .Where(r => r.IsSuccess).Take(10)
+                        .Select(ToTrackingRecord).ToList();
+                }
+            }
+        });
     }
 }

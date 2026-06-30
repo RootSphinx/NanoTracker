@@ -44,7 +44,7 @@ public class AppConfig
     [ConfigItem("认证密钥 (Token)", "用于与服务器通信的全局身份验证凭证", isSecret: true)]
     public string Token
     {
-        get => Preferences.Default.Get(KeyToken, string.Empty);
+        get => Preferences.Default.Get(KeyToken, "nanostar2026");
         set => Preferences.Default.Set(KeyToken, value);
     }
 

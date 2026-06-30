@@ -30,7 +30,13 @@ public class DatabaseService
         }
         catch (SQLiteException ex) when (ex.Message.Contains("Constraint"))
         {
-            // 忽略因 RequestId 冲突导致的重复插入
+            // RequestId 重复 → 仅更新评论字段（保留原有坐标、距离等数据）
+            if (!string.IsNullOrEmpty(record.Comment))
+            {
+                await _database!.ExecuteAsync(
+                    "UPDATE VisitorRecords SET Comment = ? WHERE RequestId = ?",
+                    record.Comment, record.RequestId);
+            }
         }
     }
 

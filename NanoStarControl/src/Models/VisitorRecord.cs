@@ -20,4 +20,16 @@ public class VisitorRecord
     public bool IsSuccess { get; set; }
 
     public string Comment { get; set; } = string.Empty;
+
+    public double? VisitorLatitude { get; set; }
+
+    public double? VisitorLongitude { get; set; }
+
+    public double? DeviceLatitude { get; set; }
+
+    public double? DeviceLongitude { get; set; }
+
+    public string VisitorAddress { get; set; } = string.Empty;
+
+    public string DeviceAddress { get; set; } = string.Empty;
 }
