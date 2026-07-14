@@ -1,4 +1,5 @@
-﻿using SQLite;
+using System.Text.Json;
+using SQLite;
 
 namespace NanoStarControl.Models;
 
@@ -8,15 +9,15 @@ public class VisitorRecord
     [PrimaryKey, AutoIncrement]
     public int Id { get; set; }
 
-    [Indexed(Unique = true)] // 确保 RequestId 唯一，防止重复插入
+    [Indexed(Unique = true)]
     public string RequestId { get; set; } = string.Empty;
 
     public string IpAddress { get; set; } = string.Empty;
-    
+
     public double Distance { get; set; }
-    
-    public long Timestamp { get; set; } // 存储 Unix 时间戳
-    
+
+    public long Timestamp { get; set; }
+
     public bool IsSuccess { get; set; }
 
     public string Comment { get; set; } = string.Empty;
@@ -32,4 +33,17 @@ public class VisitorRecord
     public string VisitorAddress { get; set; } = string.Empty;
 
     public string DeviceAddress { get; set; } = string.Empty;
+
+    // 新增：服务端分配的指纹序号
+    public int FingerprintIndex { get; set; }
+
+    // 新增：评论 JSON 数组，存储 [{"content":"...","timestamp":123,"created_at":"..."}]
+    public string CommentsJson { get; set; } = "[]";
+
+    [Ignore]
+    public List<CommentItem> Comments
+    {
+        get => JsonSerializer.Deserialize<List<CommentItem>>(CommentsJson ?? "[]") ?? [];
+        set => CommentsJson = JsonSerializer.Serialize(value ?? []);
+    }
 }

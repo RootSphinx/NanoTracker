@@ -49,6 +49,12 @@ public partial class TrackingViewModel : ObservableObject,
     [ObservableProperty]
     private double distanceThreshold;
 
+    [ObservableProperty]
+    private int totalVisitors;
+
+    [ObservableProperty]
+    private bool showTotalVisitors;
+
     public string TrackingStatusText => DistanceThreshold == -1 ? "未连接" :
                                          IsTrackingEnabled ? "已启用" : "已停用";
     public Color TrackingStatusColor => DistanceThreshold == -1 ? Color.FromArgb("#E53935") :
@@ -107,6 +113,10 @@ public partial class TrackingViewModel : ObservableObject,
             IsTrackingEnabled = false;
             DistanceThreshold = -1;
         }
+
+        // 初始加载新配置
+        ShowTotalVisitors = _appConfig.ShowTotalVisitors;
+        TotalVisitors = _appConfig.TotalVisitors;
     }
 
     public void Receive(ConnectionStateMessage message)
@@ -136,6 +146,8 @@ public partial class TrackingViewModel : ObservableObject,
         {
             IsTrackingEnabled = _appConfig.IsTrackingEnabled;
             DistanceThreshold = _appConfig.DistanceThreshold;
+            ShowTotalVisitors = _appConfig.ShowTotalVisitors;
+            TotalVisitors = _appConfig.TotalVisitors;
         });
     }
 
@@ -288,6 +300,8 @@ public partial class TrackingViewModel : ObservableObject,
         {
             IsTrackingEnabled = _appConfig.IsTrackingEnabled;
             DistanceThreshold = _appConfig.DistanceThreshold;
+            ShowTotalVisitors = _appConfig.ShowTotalVisitors;
+            TotalVisitors = _appConfig.TotalVisitors;
         }
 
         // 从 SQLite 加载访客记录（后台线程处理，避免 UI 卡顿）
@@ -315,13 +329,19 @@ public partial class TrackingViewModel : ObservableObject,
         }
     }
 
-    private static TrackingRecord ToTrackingRecord(VisitorRecord r) =>
-        new(r.RequestId, r.IpAddress, r.Distance,
+    private static TrackingRecord ToTrackingRecord(VisitorRecord r)
+    {
+        var comments = string.IsNullOrEmpty(r.CommentsJson) ? [] : r.Comments;
+        return new TrackingRecord(
+            r.RequestId, r.IpAddress, r.Distance,
             DateTimeOffset.FromUnixTimeMilliseconds(r.Timestamp).ToLocalTime().ToString("MM-dd HH:mm:ss"),
             r.IsSuccess, r.Comment,
             r.VisitorLatitude, r.VisitorLongitude, r.VisitorAddress,
             r.DeviceLatitude, r.DeviceLongitude,
-            r.DeviceAddress);
+            r.DeviceAddress,
+            r.FingerprintIndex,
+            comments);
+    }
 
     private static List<RecordGroup> BuildGroupedRecords(List<VisitorRecord> records)
     {
@@ -380,6 +400,13 @@ public partial class TrackingViewModel : ObservableObject,
             await LoadRealDataCommand.ExecuteAsync(null);
     }
 
+    [RelayCommand]
+    private async Task CardTapped(TrackingRecord record)
+    {
+        if (string.IsNullOrEmpty(record.RequestId)) return;
+        await Shell.Current.GoToAsync($"recordDetail?requestId={record.RequestId}");
+    }
+
     partial void OnIsTrackingEnabledChanged(bool value)
     {
         OnPropertyChanged(nameof(TrackingStatusText));
@@ -426,6 +453,8 @@ public partial class TrackingViewModel : ObservableObject,
                 if (existing != null)
                 {
                     existing.Comment = vr.Comment;
+                    if (!string.IsNullOrEmpty(vr.CommentsJson))
+                        existing.CommentsJson = vr.CommentsJson;
                     ApplyFilter();
                 }
             }

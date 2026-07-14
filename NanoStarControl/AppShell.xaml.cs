@@ -11,6 +11,7 @@ public partial class AppShell : Shell
     {
         InitializeComponent();
         BuildDynamicShellAndRoutes();
+        Routing.RegisterRoute("recordDetail", typeof(Views.RecordDetailPage));
     }
 
     private void BuildDynamicShellAndRoutes()

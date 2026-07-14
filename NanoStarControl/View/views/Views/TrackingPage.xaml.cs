@@ -1,4 +1,4 @@
-﻿using NanoStarControl.Core;
+using NanoStarControl.Core;
 using NanoStarControl.Services;
 using NanoStarControl.ViewModels;
 
@@ -22,18 +22,20 @@ public partial class TrackingPage : ContentPage
     {
         base.OnAppearing();
 
-        // 首次进入：获取 IP + GPS 位置
         if (_firstAppearing)
         {
             _firstAppearing = false;
+
+            // 首次进入：获取 IP + GPS 位置
             if (_viewModel.RefreshLocationCommand.CanExecute(null))
                 _viewModel.RefreshLocationCommand.Execute(null);
+
+            // 首次进入：同步服务器数据并刷新本地列表
+            await _dataSyncService.SyncHistoricalDataAsync("tracking");
+
+            if (_viewModel.LoadRealDataCommand.CanExecute(null))
+                await _viewModel.LoadRealDataCommand.ExecuteAsync(null);
         }
-
-        // 先同步服务器遗漏/更新数据，完成后再刷新本地列表
-        await _dataSyncService.SyncHistoricalDataAsync("tracking");
-
-        if (_viewModel.LoadRealDataCommand.CanExecute(null))
-            await _viewModel.LoadRealDataCommand.ExecuteAsync(null);
+        // 从详情页返回时不再重复同步和刷新，避免 UI 闪烁
     }
 }

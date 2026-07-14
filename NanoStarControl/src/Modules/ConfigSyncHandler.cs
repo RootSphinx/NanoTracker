@@ -46,6 +46,31 @@ public class ConfigSyncHandler : IActionHandler
                 _appConfig.DistanceThreshold = threshold.GetDouble();
             }
 
+            // 新增字段
+            if (dataElement.TryGetProperty("show_total_visitors", out var showTotal) &&
+                (showTotal.ValueKind == JsonValueKind.True || showTotal.ValueKind == JsonValueKind.False))
+            {
+                _appConfig.ShowTotalVisitors = showTotal.GetBoolean();
+            }
+
+            if (dataElement.TryGetProperty("total_visitors", out var totalVis) &&
+                totalVis.ValueKind == JsonValueKind.Number)
+            {
+                _appConfig.TotalVisitors = totalVis.GetInt32();
+            }
+
+            if (dataElement.TryGetProperty("show_past_comments", out var showPast) &&
+                (showPast.ValueKind == JsonValueKind.True || showPast.ValueKind == JsonValueKind.False))
+            {
+                _appConfig.ShowPastComments = showPast.GetBoolean();
+            }
+
+            if (dataElement.TryGetProperty("show_all_history", out var showAll) &&
+                (showAll.ValueKind == JsonValueKind.True || showAll.ValueKind == JsonValueKind.False))
+            {
+                _appConfig.ShowAllHistory = showAll.GetBoolean();
+            }
+
             // 记录更新时间戳，供后续 REQUEST_SYNC_CONFIG 使用
             _appConfig.ConfigLastModified = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
@@ -60,7 +85,11 @@ public class ConfigSyncHandler : IActionHandler
                 applied_config = new
                 {
                     is_tracking_enabled = _appConfig.IsTrackingEnabled,
-                    distance_threshold = _appConfig.DistanceThreshold
+                    distance_threshold = _appConfig.DistanceThreshold,
+                    show_total_visitors = _appConfig.ShowTotalVisitors,
+                    total_visitors = _appConfig.TotalVisitors,
+                    show_past_comments = _appConfig.ShowPastComments,
+                    show_all_history = _appConfig.ShowAllHistory,
                 }
             });
         }

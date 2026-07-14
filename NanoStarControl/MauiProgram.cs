@@ -43,6 +43,8 @@ public static class MauiProgram
 		builder.Services.AddTransient<LogViewModel>();
 		builder.Services.AddTransient<TrackingPage>();
 		builder.Services.AddTransient<TrackingViewModel>();
+		builder.Services.AddTransient<RecordDetailPage>();
+		builder.Services.AddTransient<RecordDetailViewModel>();
 
 		// 2. 注册 HttpClientFactory（供 PushReceiverService 等使用）
 		builder.Services.AddHttpClient("NanoStarServer", client =>

@@ -143,6 +143,34 @@ public class AppConfig
         set => Preferences.Default.Set(KeyDistanceThreshold, value);
     }
 
+    // 服务器远端：是否显示累计访客数
+    public bool ShowTotalVisitors
+    {
+        get => Preferences.Default.Get("show_total_visitors", false);
+        set => Preferences.Default.Set("show_total_visitors", value);
+    }
+
+    // 服务器远端：累计访客数（指纹数）
+    public int TotalVisitors
+    {
+        get => Preferences.Default.Get("total_visitors", 0);
+        set => Preferences.Default.Set("total_visitors", value);
+    }
+
+    // 服务器远端：评论页是否展示历史评论列表
+    public bool ShowPastComments
+    {
+        get => Preferences.Default.Get("show_past_comments", true);
+        set => Preferences.Default.Set("show_past_comments", value);
+    }
+
+    // 服务器远端：历史评论是否显示该指纹全部记录下的留言
+    public bool ShowAllHistory
+    {
+        get => Preferences.Default.Get("show_all_history", false);
+        set => Preferences.Default.Set("show_all_history", value);
+    }
+
     // FCM Token：由 PushReceiverService.OnNewToken 写入，SignalRService 握手时携带上报
     public string FcmToken
     {

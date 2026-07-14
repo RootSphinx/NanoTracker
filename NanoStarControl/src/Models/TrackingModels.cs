@@ -1,4 +1,4 @@
-﻿using Microsoft.Maui.Graphics;
+using Microsoft.Maui.Graphics;
 
 namespace NanoStarControl.Models;
 
@@ -15,7 +15,9 @@ public readonly record struct TrackingRecord(
     string VisitorAddress,
     double? DeviceLatitude,
     double? DeviceLongitude,
-    string DeviceAddress)
+    string DeviceAddress,
+    int FingerprintIndex,
+    List<CommentItem> Comments)
 {
     public readonly string CoordinatesSummary =>
         $"访客:{VisitorLatitude:F4},{VisitorLongitude:F4} 设备:{DeviceLatitude:F4},{DeviceLongitude:F4}";
@@ -25,13 +27,30 @@ public readonly record struct TrackingRecord(
     public readonly Color StatusColor => IsSuccess
         ? Color.FromArgb("#4CAF50")
         : Color.FromArgb("#F44336");
+
+    /// <summary>
+    /// 拼接所有评论，过长则截断加省略号
+    /// </summary>
+    public readonly string CommentsDisplay
+    {
+        get
+        {
+            if (Comments is null || Comments.Count == 0)
+                return Comment;
+            const int maxChars = 60;
+            var combined = string.Join(" | ", Comments.Select(c => c.Content));
+            if (combined.Length > maxChars)
+                return combined[..maxChars] + "...";
+            return combined;
+        }
+    }
 }
 
 // 供 CollectionView 分组使用的包裹类
 public class RecordGroup : List<TrackingRecord>
 {
     public string GroupName { get; private set; }
-    
+
     public RecordGroup(string name, List<TrackingRecord> records) : base(records)
     {
         GroupName = name;
