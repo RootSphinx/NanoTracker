@@ -8,7 +8,7 @@ public readonly record struct TrackingRecord(
     string IpAddress,
     double Distance,
     string TimeString,
-    bool IsSuccess,
+    string Status,
     string Comment,
     double? VisitorLatitude,
     double? VisitorLongitude,
@@ -19,6 +19,8 @@ public readonly record struct TrackingRecord(
     int FingerprintIndex,
     List<CommentItem> Comments)
 {
+    private readonly bool IsSuccess => Status == "success";
+
     public readonly string CoordinatesSummary =>
         $"访客:{VisitorLatitude:F4},{VisitorLongitude:F4} 设备:{DeviceLatitude:F4},{DeviceLongitude:F4}";
 

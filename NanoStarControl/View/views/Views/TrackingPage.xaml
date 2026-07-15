@@ -124,14 +124,68 @@
             <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8" Margin="0,0,0,10">
                 <Button Grid.Column="0" Text="全部"
                         Command="{Binding ShowAllRecordsCommand}"
-                        BackgroundColor="#3C3F41" TextColor="White" FontSize="12" CornerRadius="6" HeightRequest="32" />
+                        BackgroundColor="{Binding AllButtonBgColor}"
+                        TextColor="{Binding AllButtonTextColor}"
+                        FontSize="12" CornerRadius="6" HeightRequest="32" />
                 <Button Grid.Column="1" Text="✓ 成功"
                         Command="{Binding ShowSuccessOnlyCommand}"
-                        BackgroundColor="#2B5A2B" TextColor="#6A8759" FontSize="12" CornerRadius="6" HeightRequest="32" />
-                <Button Grid.Column="2" Text="✗ 失败"
-                        Command="{Binding ShowFailOnlyCommand}"
-                        BackgroundColor="#5A2B2B" TextColor="#E53935" FontSize="12" CornerRadius="6" HeightRequest="32" />
+                        BackgroundColor="{Binding SuccessButtonBgColor}"
+                        TextColor="{Binding SuccessButtonTextColor}"
+                        FontSize="12" CornerRadius="6" HeightRequest="32" />
+                <Grid Grid.Column="2" ColumnDefinitions="*,Auto" ColumnSpacing="2">
+                    <Button Grid.Column="0" Text="✗ 失败"
+                            Command="{Binding ShowFailOnlyCommand}"
+                            BackgroundColor="{Binding FailButtonBgColor}"
+                            TextColor="{Binding FailButtonTextColor}"
+                            FontSize="12" CornerRadius="6" HeightRequest="32" />
+                    <Button Grid.Column="1" Text="{Binding FailArrowText}"
+                            Command="{Binding ToggleFailSubFilterCommand}"
+                            BackgroundColor="{Binding FailButtonBgColor}"
+                            TextColor="{Binding FailButtonTextColor}"
+                            FontSize="10" CornerRadius="6"
+                            HeightRequest="32" WidthRequest="32" Padding="0" />
+                </Grid>
             </Grid>
+
+            <!-- 失败子类型筛选按钮 -->
+            <HorizontalStackLayout Spacing="6" Margin="0,0,0,10"
+                                   IsVisible="{Binding IsFailSubFilterExpanded}">
+                <Button Text="全部失败"
+                        Command="{Binding ShowFailOnlyCommand}"
+                        BackgroundColor="{Binding FailAllButtonBgColor}"
+                        TextColor="{Binding FailAllButtonTextColor}"
+                        FontSize="11" CornerRadius="4" HeightRequest="28" Padding="8,0" />
+                <Button Text="设备未上线"
+                        Command="{Binding FilterFailSubTypeCommand}"
+                        CommandParameter="device_offline"
+                        BackgroundColor="{Binding DeviceOfflineButtonBgColor}"
+                        TextColor="{Binding DeviceOfflineButtonTextColor}"
+                        FontSize="11" CornerRadius="4" HeightRequest="28" Padding="8,0" />
+                <Button Text="访客位置缺失"
+                        Command="{Binding FilterFailSubTypeCommand}"
+                        CommandParameter="visitor_location_missing"
+                        BackgroundColor="{Binding VisitorLocationMissingButtonBgColor}"
+                        TextColor="{Binding VisitorLocationMissingButtonTextColor}"
+                        FontSize="11" CornerRadius="4" HeightRequest="28" Padding="8,0" />
+                <Button Text="主机位置缺失"
+                        Command="{Binding FilterFailSubTypeCommand}"
+                        CommandParameter="host_location_missing"
+                        BackgroundColor="{Binding HostLocationMissingButtonBgColor}"
+                        TextColor="{Binding HostLocationMissingButtonTextColor}"
+                        FontSize="11" CornerRadius="4" HeightRequest="28" Padding="8,0" />
+                <Button Text="距离过远"
+                        Command="{Binding FilterFailSubTypeCommand}"
+                        CommandParameter="device_too_far"
+                        BackgroundColor="{Binding DeviceTooFarButtonBgColor}"
+                        TextColor="{Binding DeviceTooFarButtonTextColor}"
+                        FontSize="11" CornerRadius="4" HeightRequest="28" Padding="8,0" />
+                <Button Text="未知错误"
+                        Command="{Binding FilterFailSubTypeCommand}"
+                        CommandParameter="unknown_error"
+                        BackgroundColor="{Binding UnknownErrorButtonBgColor}"
+                        TextColor="{Binding UnknownErrorButtonTextColor}"
+                        FontSize="11" CornerRadius="4" HeightRequest="28" Padding="8,0" />
+            </HorizontalStackLayout>
 
             <CollectionView ItemsSource="{Binding GroupedRecords}" IsGrouped="True" HeightRequest="500">
                 <!-- 分组头部模板 -->

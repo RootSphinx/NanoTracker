@@ -1,6 +1,7 @@
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.Maui.Graphics;
 using NanoStarControl.Models;
 using NanoStarControl.Services;
 
@@ -85,7 +86,7 @@ public class RecordDetailDto
     public string IpAddress { get; set; } = string.Empty;
     public double Distance { get; set; }
     public long Timestamp { get; set; }
-    public bool IsSuccess { get; set; }
+    public string Status { get; set; } = "unknown_error";
     public string VisitorAddress { get; set; } = string.Empty;
     public string DeviceAddress { get; set; } = string.Empty;
     public double? VisitorLatitude { get; set; }
@@ -97,7 +98,15 @@ public class RecordDetailDto
     public string TimeString =>
         DateTimeOffset.FromUnixTimeMilliseconds(Timestamp).ToLocalTime().ToString("MM-dd HH:mm:ss");
 
-    public string StatusIcon => IsSuccess ? "✅ 成功" : "❌ 失败";
+    private bool IsSuccess => Status == "success";
+
+    public string StatusIcon => IsSuccess ? "✅ 成功" : $"❌ {VisitorRecordStatusExtensions.FromSnakeCase(Status).ToDisplayName()}";
+
+    public string StatusDisplayText => VisitorRecordStatusExtensions.FromSnakeCase(Status).ToDisplayName();
+
+    public Color StatusColor => IsSuccess
+        ? Color.FromArgb("#6A8759")
+        : Color.FromArgb("#F44336");
 }
 
 public class PastRecordDto
@@ -107,12 +116,14 @@ public class PastRecordDto
     public string IpAddress { get; set; } = string.Empty;
     public double Distance { get; set; }
     public long Timestamp { get; set; }
-    public bool IsSuccess { get; set; }
+    public string Status { get; set; } = "unknown_error";
     public string VisitorAddress { get; set; } = string.Empty;
     public List<CommentItem> Comments { get; set; } = [];
 
     public string TimeString =>
         DateTimeOffset.FromUnixTimeMilliseconds(Timestamp).ToLocalTime().ToString("MM-dd HH:mm:ss");
+
+    private bool IsSuccess => Status == "success";
 
     public string StatusIcon => IsSuccess ? "✅" : "❌";
 }

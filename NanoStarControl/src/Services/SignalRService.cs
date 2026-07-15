@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics;
+using System.Threading;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.Logging;
@@ -15,12 +16,21 @@ public class SignalRService(MessageRouter router, AppConfig appConfig)
     private Stopwatch _connectTimer = new();
     private bool _skipWarningLogged;
     private readonly SemaphoreSlim _lifecycleLock = new(1, 1); // 防止 Start/Stop/Reconnect 并发
+    private bool _disposeRequested;
+    private CancellationTokenSource? _reconnectCts;
+    private bool _reconnectLoopRunning;
+    private string _lastServerUrl = string.Empty;
+    private string _lastToken = string.Empty;
 
     // 暴露当前状态，供页面刚打开时同步读取
     public HubConnectionState CurrentState => _hubConnection?.State ?? HubConnectionState.Disconnected;
 
     public async Task StartAsync(string serverUrl, string token)
     {
+        _disposeRequested = false;
+        _lastServerUrl = serverUrl;
+        _lastToken = token;
+
         await _lifecycleLock.WaitAsync();
         try
         {
@@ -79,8 +89,16 @@ public class SignalRService(MessageRouter router, AppConfig appConfig)
                 {
                     LogService.Info("SignalR 连接正常关闭 (无错误)");
                 }
+
+                // 清理已失效的连接对象，释放 _hubConnection 引用
+                await TryDisposeConnection();
+                _hubConnection = null;
+
                 BroadcastState(HubConnectionState.Disconnected);
-                await Task.CompletedTask;
+
+                // 非显式关闭时启动后台无限重连
+                if (!_disposeRequested)
+                    _ = BackgroundReconnectLoop();
             };
 
             _hubConnection.Reconnecting += async (error) =>
@@ -153,6 +171,10 @@ public class SignalRService(MessageRouter router, AppConfig appConfig)
                 // 连接失败时清理，允许重试
                 await TryDisposeConnection();
                 _hubConnection = null;
+
+                // 非显式关闭时启动后台重连
+                if (!_disposeRequested)
+                    _ = BackgroundReconnectLoop();
             }
         }
         finally
@@ -171,6 +193,9 @@ public class SignalRService(MessageRouter router, AppConfig appConfig)
 
     public async Task StopAsync()
     {
+        _disposeRequested = true;
+        _reconnectCts?.Cancel();
+
         await _lifecycleLock.WaitAsync();
         try
         {
@@ -310,6 +335,50 @@ public class SignalRService(MessageRouter router, AppConfig appConfig)
         catch (Exception ex)
         {
             LogService.Warn($"Dispose connection failed: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// 后台无限重连循环：指数退避 5s→10s→20s→40s→80s→160s→300s（封顶）
+    /// 成功连接后自动退出；显式 StopAsync 时取消。
+    /// </summary>
+    private async Task BackgroundReconnectLoop()
+    {
+        if (_reconnectLoopRunning) return;
+        _reconnectLoopRunning = true;
+
+        try
+        {
+            _reconnectCts?.Cancel();
+            _reconnectCts = new CancellationTokenSource();
+            var token = _reconnectCts.Token;
+
+            int attempt = 0;
+            while (!token.IsCancellationRequested && !_disposeRequested)
+            {
+                attempt++;
+                int delaySeconds = Math.Min(5 * (int)Math.Pow(2, Math.Min(attempt - 1, 6)), 300);
+
+                LogService.Info($"后台重连: 第 {attempt} 次，{delaySeconds}s 后尝试...");
+
+                try { await Task.Delay(TimeSpan.FromSeconds(delaySeconds), token); }
+                catch (OperationCanceledException) { break; }
+
+                try
+                {
+                    await StartAsync(_lastServerUrl, _lastToken);
+                    LogService.Info($"后台重连成功 ✅ (第 {attempt} 次)");
+                    return; // StartAsync 成功后会设置 _hubConnection 并广播 Connected
+                }
+                catch (Exception ex)
+                {
+                    LogService.Warn($"后台重连第 {attempt} 次失败: {ex.Message}");
+                }
+            }
+        }
+        finally
+        {
+            _reconnectLoopRunning = false;
         }
     }
 }

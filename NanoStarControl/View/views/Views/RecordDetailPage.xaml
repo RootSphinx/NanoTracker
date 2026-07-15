@@ -18,7 +18,7 @@
                 <VerticalStackLayout Spacing="8">
                     <Label Text="{Binding Record.FingerprintIndex, StringFormat='# {0} 访客'}"
                            FontSize="16" FontAttributes="Bold" TextColor="#FFD700" />
-                    <Label Text="{Binding Record.StatusIcon}" FontSize="18" TextColor="#6A8759" />
+                    <Label Text="{Binding Record.StatusIcon}" FontSize="18" TextColor="{Binding Record.StatusColor}" />
 
                     <Grid ColumnDefinitions="Auto,*" RowSpacing="6" ColumnSpacing="10">
                         <Grid.RowDefinitions>

@@ -15,10 +15,32 @@ public class DatabaseService
         // 数据库文件存储在设备的本地应用数据目录中
         var dbPath = Path.Combine(FileSystem.AppDataDirectory, "NanoStarDaemon.db3");
         _database = new SQLiteAsyncConnection(dbPath);
-        
-        // 自动建表
-        await _database.CreateTableAsync<VisitorRecord>();
+
+        // 迁移：VisitorRecord 结构变更，删表重建
+        await MigrateVisitorRecordTable();
+
         await _database.CreateTableAsync<AppLog>();
+    }
+
+    /// <summary>
+    /// VisitorRecord 结构变更（IsSuccess bool → Status string），删表重建
+    /// </summary>
+    private async Task MigrateVisitorRecordTable()
+    {
+        try
+        {
+            // 尝试读取旧表，如果结构不匹配会抛异常
+            await _database!.Table<VisitorRecord>().ToListAsync();
+            // 无异常说明表结构已是最新，无需迁移
+        }
+        catch (SQLiteException)
+        {
+            // 表不存在或结构不匹配 → 删表重建
+            LogService.Info("DatabaseService: VisitorRecord 表结构变更，删除重建...");
+            try { await _database!.DropTableAsync<VisitorRecord>(); } catch { /* 表可能不存在 */ }
+        }
+
+        await _database!.CreateTableAsync<VisitorRecord>();
     }
 
     public async Task InsertRecordAsync(VisitorRecord record)
@@ -30,12 +52,33 @@ public class DatabaseService
         }
         catch (SQLiteException ex) when (ex.Message.Contains("Constraint"))
         {
-            // RequestId 重复 → 仅更新评论字段（保留原有坐标、距离等数据）
+            // RequestId 重复 → 更新可变字段（评论、状态、评论列表）
+            // 坐标、距离等不可变字段保留原值
+            var updates = new List<string>();
+            var args = new List<object>();
+
             if (!string.IsNullOrEmpty(record.Comment))
             {
+                updates.Add("Comment = ?");
+                args.Add(record.Comment);
+            }
+            if (!string.IsNullOrEmpty(record.Status) && record.Status != "unknown_error")
+            {
+                updates.Add("Status = ?");
+                args.Add(record.Status);
+            }
+            if (!string.IsNullOrEmpty(record.CommentsJson) && record.CommentsJson != "[]")
+            {
+                updates.Add("CommentsJson = ?");
+                args.Add(record.CommentsJson);
+            }
+
+            if (updates.Count > 0)
+            {
+                args.Add(record.RequestId);
                 await _database!.ExecuteAsync(
-                    "UPDATE VisitorRecords SET Comment = ? WHERE RequestId = ?",
-                    record.Comment, record.RequestId);
+                    $"UPDATE VisitorRecords SET {string.Join(", ", updates)} WHERE RequestId = ?",
+                    args.ToArray());
             }
         }
     }
@@ -96,15 +139,8 @@ public class DatabaseService
             int successCount = 0;
             foreach (var record in records)
             {
-                try
-                {
-                    await _database!.InsertAsync(record);
-                    successCount++;
-                }
-                catch (SQLiteException ex) when (ex.Message.Contains("Constraint"))
-                {
-                    // 跳过重复记录（RequestId 唯一索引冲突）
-                }
+                await InsertRecordAsync(record);
+                successCount++;
             }
             return successCount;
         }

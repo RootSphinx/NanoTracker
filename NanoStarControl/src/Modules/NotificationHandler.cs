@@ -29,7 +29,7 @@ public class NotificationHandler : IActionHandler
             string visitorIp = string.Empty;
             double distance = 0;
             var comment = string.Empty;
-            bool isSuccess = false;
+            string status = "unknown_error";
             double? visitorLat = null;
             double? visitorLng = null;
             double? deviceLat = null;
@@ -53,10 +53,8 @@ public class NotificationHandler : IActionHandler
             if (requestData.TryGetProperty("comment", out var commentElement))
                 comment = commentElement.GetString() ?? string.Empty;
 
-            if (requestData.TryGetProperty("is_success", out var successElement))
-                isSuccess = successElement.ValueKind == JsonValueKind.True ||
-                            (successElement.ValueKind == JsonValueKind.String &&
-                             bool.TryParse(successElement.GetString(), out var b) && b);
+            if (requestData.TryGetProperty("status", out var statusElement))
+                status = statusElement.GetString() ?? "unknown_error";
 
             if (requestData.TryGetProperty("visitor_latitude", out var vLatElement) &&
                 vLatElement.ValueKind == JsonValueKind.Number)
@@ -92,7 +90,7 @@ public class NotificationHandler : IActionHandler
                 IpAddress = visitorIp,
                 Distance = distance,
                 Timestamp = timestamp,
-                IsSuccess = isSuccess,
+                Status = status,
                 Comment = comment,
                 VisitorLatitude = visitorLat,
                 VisitorLongitude = visitorLng,
@@ -103,7 +101,7 @@ public class NotificationHandler : IActionHandler
             };
 
             // 仅成功时弹出系统通知，失败静默写库
-            if (isSuccess)
+            if (status == "success")
             {
                 _notify.Show(title, body);
             }

@@ -82,10 +82,114 @@ public partial class TrackingViewModel : ObservableObject,
     [ObservableProperty]
     private RecordFilter _filterMode = RecordFilter.All;
 
+    // 失败子类型筛选：null 表示不筛选（显示全部失败类型）
+    [ObservableProperty]
+    private string? _failSubFilter;
+
+    // 是否展开失败子类型筛选按钮
+    [ObservableProperty]
+    private bool _isFailSubFilterExpanded;
+
+    [RelayCommand]
+    private void ToggleFailSubFilter()
+    {
+        IsFailSubFilterExpanded = !IsFailSubFilterExpanded;
+    }
+
+    // ===================== 按钮颜色绑定 =====================
+
+    public string FailArrowText => IsFailSubFilterExpanded ? "▲" : "▼";
+
+    // 主筛选按钮颜色
+    public Color AllButtonBgColor => FilterMode == RecordFilter.All
+        ? Color.FromArgb("#4E5254") : Color.FromArgb("#3C3F41");
+    public Color AllButtonTextColor => FilterMode == RecordFilter.All
+        ? Color.FromArgb("#FFFFFF") : Color.FromArgb("#A9B7C6");
+
+    public Color SuccessButtonBgColor => FilterMode == RecordFilter.Success
+        ? Color.FromArgb("#1B4A1B") : Color.FromArgb("#3C3F41");
+    public Color SuccessButtonTextColor => FilterMode == RecordFilter.Success
+        ? Color.FromArgb("#4CAF50") : Color.FromArgb("#6A8759");
+
+    public Color FailButtonBgColor => FilterMode == RecordFilter.Fail
+        ? Color.FromArgb("#7A2B2B") : Color.FromArgb("#3C3F41");
+    public Color FailButtonTextColor => FilterMode == RecordFilter.Fail
+        ? Color.FromArgb("#FF6B6B") : Color.FromArgb("#E53935");
+
+    // 子筛选按钮颜色 — "全部失败"
+    public Color FailAllButtonBgColor => FilterMode == RecordFilter.Fail && FailSubFilter is null
+        ? Color.FromArgb("#7A2B2B") : Color.FromArgb("#4A2B2B");
+    public Color FailAllButtonTextColor => FilterMode == RecordFilter.Fail && FailSubFilter is null
+        ? Color.FromArgb("#FF6B6B") : Color.FromArgb("#CC6666");
+
+    // 子筛选按钮颜色 — 各失败类型
+    public Color DeviceOfflineButtonBgColor => FailSubFilter == "device_offline"
+        ? Color.FromArgb("#7A2B2B") : Color.FromArgb("#4A2B2B");
+    public Color DeviceOfflineButtonTextColor => FailSubFilter == "device_offline"
+        ? Color.FromArgb("#FF6B6B") : Color.FromArgb("#CC6666");
+
+    public Color VisitorLocationMissingButtonBgColor => FailSubFilter == "visitor_location_missing"
+        ? Color.FromArgb("#7A2B2B") : Color.FromArgb("#4A2B2B");
+    public Color VisitorLocationMissingButtonTextColor => FailSubFilter == "visitor_location_missing"
+        ? Color.FromArgb("#FF6B6B") : Color.FromArgb("#CC6666");
+
+    public Color HostLocationMissingButtonBgColor => FailSubFilter == "host_location_missing"
+        ? Color.FromArgb("#7A2B2B") : Color.FromArgb("#4A2B2B");
+    public Color HostLocationMissingButtonTextColor => FailSubFilter == "host_location_missing"
+        ? Color.FromArgb("#FF6B6B") : Color.FromArgb("#CC6666");
+
+    public Color DeviceTooFarButtonBgColor => FailSubFilter == "device_too_far"
+        ? Color.FromArgb("#7A2B2B") : Color.FromArgb("#4A2B2B");
+    public Color DeviceTooFarButtonTextColor => FailSubFilter == "device_too_far"
+        ? Color.FromArgb("#FF6B6B") : Color.FromArgb("#CC6666");
+
+    public Color UnknownErrorButtonBgColor => FailSubFilter == "unknown_error"
+        ? Color.FromArgb("#7A2B2B") : Color.FromArgb("#4A2B2B");
+    public Color UnknownErrorButtonTextColor => FailSubFilter == "unknown_error"
+        ? Color.FromArgb("#FF6B6B") : Color.FromArgb("#CC6666");
+
+    // ===================== FilterMode / FailSubFilter 变更通知 =====================
+
+    partial void OnFilterModeChanged(RecordFilter value)
+    {
+        OnPropertyChanged(nameof(AllButtonBgColor));
+        OnPropertyChanged(nameof(AllButtonTextColor));
+        OnPropertyChanged(nameof(SuccessButtonBgColor));
+        OnPropertyChanged(nameof(SuccessButtonTextColor));
+        OnPropertyChanged(nameof(FailButtonBgColor));
+        OnPropertyChanged(nameof(FailButtonTextColor));
+        OnPropertyChanged(nameof(FailAllButtonBgColor));
+        OnPropertyChanged(nameof(FailAllButtonTextColor));
+    }
+
+    partial void OnFailSubFilterChanged(string? value)
+    {
+        OnPropertyChanged(nameof(FilterLabel));
+        OnPropertyChanged(nameof(FailAllButtonBgColor));
+        OnPropertyChanged(nameof(FailAllButtonTextColor));
+        OnPropertyChanged(nameof(DeviceOfflineButtonBgColor));
+        OnPropertyChanged(nameof(DeviceOfflineButtonTextColor));
+        OnPropertyChanged(nameof(VisitorLocationMissingButtonBgColor));
+        OnPropertyChanged(nameof(VisitorLocationMissingButtonTextColor));
+        OnPropertyChanged(nameof(HostLocationMissingButtonBgColor));
+        OnPropertyChanged(nameof(HostLocationMissingButtonTextColor));
+        OnPropertyChanged(nameof(DeviceTooFarButtonBgColor));
+        OnPropertyChanged(nameof(DeviceTooFarButtonTextColor));
+        OnPropertyChanged(nameof(UnknownErrorButtonBgColor));
+        OnPropertyChanged(nameof(UnknownErrorButtonTextColor));
+    }
+
+    partial void OnIsFailSubFilterExpandedChanged(bool value)
+    {
+        OnPropertyChanged(nameof(FailArrowText));
+    }
+
     public string FilterLabel => FilterMode switch
     {
         RecordFilter.Success => "仅成功",
-        RecordFilter.Fail => "仅失败",
+        RecordFilter.Fail => FailSubFilter is not null
+            ? $"失败 - {VisitorRecordStatusExtensions.FromSnakeCase(FailSubFilter).ToDisplayName()}"
+            : "仅失败",
         _ => "全部"
     };
 
@@ -310,9 +414,9 @@ public partial class TrackingViewModel : ObservableObject,
             var records = await _databaseService.GetAllRecordsDescAsync().ConfigureAwait(false);
             _allRecords = records;
 
-            var totalSuccess = records.Count(r => r.IsSuccess);
+            var totalSuccess = records.Count(r => r.Status == "success");
 
-            var successRecords = records.Where(r => r.IsSuccess).Take(10).Select(ToTrackingRecord).ToList();
+            var successRecords = records.Where(r => r.Status == "success").Take(10).Select(ToTrackingRecord).ToList();
 
             var grouped = BuildGroupedRecords(records);
 
@@ -335,7 +439,7 @@ public partial class TrackingViewModel : ObservableObject,
         return new TrackingRecord(
             r.RequestId, r.IpAddress, r.Distance,
             DateTimeOffset.FromUnixTimeMilliseconds(r.Timestamp).ToLocalTime().ToString("MM-dd HH:mm:ss"),
-            r.IsSuccess, r.Comment,
+            r.Status, r.Comment,
             r.VisitorLatitude, r.VisitorLongitude, r.VisitorAddress,
             r.DeviceLatitude, r.DeviceLongitude,
             r.DeviceAddress,
@@ -355,21 +459,41 @@ public partial class TrackingViewModel : ObservableObject,
     {
         var filtered = FilterMode switch
         {
-            RecordFilter.Success => _allRecords.Where(r => r.IsSuccess).ToList(),
-            RecordFilter.Fail => _allRecords.Where(r => !r.IsSuccess).ToList(),
+            RecordFilter.Success => _allRecords.Where(r => r.Status == "success").ToList(),
+            RecordFilter.Fail => FailSubFilter is not null
+                ? _allRecords.Where(r => r.Status == FailSubFilter).ToList()
+                : _allRecords.Where(r => r.Status != "success").ToList(),
             _ => _allRecords
         };
         GroupedRecords = BuildGroupedRecords(filtered);
     }
 
-    [RelayCommand]
-    private void ShowAllRecords() { FilterMode = RecordFilter.All; ApplyFilter(); }
+    // 失败子类型列表（供 UI 绑定）
+    public static List<VisitorRecordStatus> FailSubTypes => new()
+    {
+        VisitorRecordStatus.DeviceOffline,
+        VisitorRecordStatus.VisitorLocationMissing,
+        VisitorRecordStatus.HostLocationMissing,
+        VisitorRecordStatus.DeviceTooFar,
+        VisitorRecordStatus.UnknownError,
+    };
 
     [RelayCommand]
-    private void ShowSuccessOnly() { FilterMode = RecordFilter.Success; ApplyFilter(); }
+    private void ShowAllRecords() { FilterMode = RecordFilter.All; FailSubFilter = null; ApplyFilter(); }
 
     [RelayCommand]
-    private void ShowFailOnly() { FilterMode = RecordFilter.Fail; ApplyFilter(); }
+    private void ShowSuccessOnly() { FilterMode = RecordFilter.Success; FailSubFilter = null; ApplyFilter(); }
+
+    [RelayCommand]
+    private void ShowFailOnly() { FilterMode = RecordFilter.Fail; FailSubFilter = null; ApplyFilter(); }
+
+    [RelayCommand]
+    private void FilterFailSubType(string statusSnakeCase)
+    {
+        FilterMode = RecordFilter.Fail;
+        FailSubFilter = statusSnakeCase;
+        ApplyFilter();
+    }
 
     [RelayCommand]
     private async Task RefreshLocationAsync()
@@ -462,11 +586,11 @@ public partial class TrackingViewModel : ObservableObject,
             {
                 _allRecords.Insert(0, vr);
                 ApplyFilter();
-                if (vr.IsSuccess)
+                if (vr.Status == "success")
                 {
                     TotalSuccessCount++;
                     RecentSuccessRecords = _allRecords
-                        .Where(r => r.IsSuccess).Take(10)
+                        .Where(r => r.Status == "success").Take(10)
                         .Select(ToTrackingRecord).ToList();
                 }
             }

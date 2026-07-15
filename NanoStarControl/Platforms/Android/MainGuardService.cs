@@ -3,6 +3,7 @@ using Android.Content;
 using Android.OS;
 using AndroidX.Core.App;
 using CommunityToolkit.Mvvm.Messaging;
+using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.DependencyInjection;
 using NanoStarControl.Messages;
 using NanoStarControl.Platforms.Android;
@@ -27,6 +28,12 @@ public class MainGuardService : Service
         _signalRService = Ioc.Default.GetService<SignalRService>()!;
         _appConfig = Ioc.Default.GetService<AppConfig>()!;
         _httpClient = new HttpClient();
+
+        // 订阅 SignalR 连接状态变更，动态更新前台通知
+        WeakReferenceMessenger.Default.Register<ConnectionStateMessage>(this, (r, m) =>
+        {
+            UpdateNotification(m.Value);
+        });
     }
 
     public override StartCommandResult OnStartCommand(Intent? intent, StartCommandFlags flags, int startId)
@@ -101,6 +108,8 @@ public class MainGuardService : Service
         _locationReportTimer?.Dispose();
         _httpClient?.Dispose();
         _ = _signalRService.StopAsync();
+        // 取消连接状态订阅
+        WeakReferenceMessenger.Default.Unregister<ConnectionStateMessage>(this);
         // 广播真实状态：守护已停止（含被系统强杀场景）
         WeakReferenceMessenger.Default.Send(new GuardServiceStateMessage(false));
         base.OnDestroy();
@@ -133,5 +142,29 @@ public class MainGuardService : Service
             var notificationManager = (NotificationManager)GetSystemService(NotificationService)!;
             notificationManager.CreateNotificationChannel(channel);
         }
+    }
+
+    /// <summary>
+    /// 根据 SignalR 连接状态动态更新前台通知文字
+    /// </summary>
+    private void UpdateNotification(HubConnectionState state)
+    {
+        var statusText = state switch
+        {
+            HubConnectionState.Connected => "通信已连接(oﾟvﾟ)ノ。",
+            HubConnectionState.Reconnecting => "正在重连✈(꒪꒳꒪)✈......",
+            HubConnectionState.Disconnected => "通信已断开o(TωT)o。",
+            _ => "状态未知"
+        };
+
+        var notification = new NotificationCompat.Builder(this, "GuardChannel")
+            .SetContentTitle("守护系统运行中")
+            .SetContentText(statusText)
+            .SetSmallIcon(GetNotificationIcon())
+            .SetPriority(NotificationCompat.PriorityMin)
+            .Build();
+
+        var notificationManager = (NotificationManager)GetSystemService(NotificationService)!;
+        notificationManager.Notify(1001, notification);
     }
 }

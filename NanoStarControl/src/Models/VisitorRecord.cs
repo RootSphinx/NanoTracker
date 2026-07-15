@@ -18,7 +18,7 @@ public class VisitorRecord
 
     public long Timestamp { get; set; }
 
-    public bool IsSuccess { get; set; }
+    public string Status { get; set; } = "unknown_error";
 
     public string Comment { get; set; } = string.Empty;
 
