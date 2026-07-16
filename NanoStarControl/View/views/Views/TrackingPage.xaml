@@ -132,24 +132,17 @@
                         BackgroundColor="{Binding SuccessButtonBgColor}"
                         TextColor="{Binding SuccessButtonTextColor}"
                         FontSize="12" CornerRadius="6" HeightRequest="32" />
-                <Grid Grid.Column="2" ColumnDefinitions="*,Auto" ColumnSpacing="2">
-                    <Button Grid.Column="0" Text="✗ 失败"
-                            Command="{Binding ShowFailOnlyCommand}"
-                            BackgroundColor="{Binding FailButtonBgColor}"
-                            TextColor="{Binding FailButtonTextColor}"
-                            FontSize="12" CornerRadius="6" HeightRequest="32" />
-                    <Button Grid.Column="1" Text="{Binding FailArrowText}"
-                            Command="{Binding ToggleFailSubFilterCommand}"
-                            BackgroundColor="{Binding FailButtonBgColor}"
-                            TextColor="{Binding FailButtonTextColor}"
-                            FontSize="10" CornerRadius="6"
-                            HeightRequest="32" WidthRequest="32" Padding="0" />
-                </Grid>
+                <Button Grid.Column="2" Text="{Binding FailButtonText}"
+                        Command="{Binding ToggleFailModeCommand}"
+                        BackgroundColor="{Binding FailButtonBgColor}"
+                        TextColor="{Binding FailButtonTextColor}"
+                        FontSize="12" CornerRadius="6" HeightRequest="32" />
             </Grid>
 
-            <!-- 失败子类型筛选按钮 -->
-            <HorizontalStackLayout Spacing="6" Margin="0,0,0,10"
-                                   IsVisible="{Binding IsFailSubFilterExpanded}">
+            <!-- 失败子类型筛选按钮（可左右滑动） -->
+            <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never"
+                        IsVisible="{Binding IsFailSubFilterExpanded}" Margin="0,0,0,10">
+                <HorizontalStackLayout Spacing="6">
                 <Button Text="全部失败"
                         Command="{Binding ShowFailOnlyCommand}"
                         BackgroundColor="{Binding FailAllButtonBgColor}"
@@ -186,6 +179,7 @@
                         TextColor="{Binding UnknownErrorButtonTextColor}"
                         FontSize="11" CornerRadius="4" HeightRequest="28" Padding="8,0" />
             </HorizontalStackLayout>
+            </ScrollView>
 
             <CollectionView ItemsSource="{Binding GroupedRecords}" IsGrouped="True" HeightRequest="500">
                 <!-- 分组头部模板 -->

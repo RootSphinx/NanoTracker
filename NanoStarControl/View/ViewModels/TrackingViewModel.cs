@@ -90,15 +90,9 @@ public partial class TrackingViewModel : ObservableObject,
     [ObservableProperty]
     private bool _isFailSubFilterExpanded;
 
-    [RelayCommand]
-    private void ToggleFailSubFilter()
-    {
-        IsFailSubFilterExpanded = !IsFailSubFilterExpanded;
-    }
-
     // ===================== 按钮颜色绑定 =====================
 
-    public string FailArrowText => IsFailSubFilterExpanded ? "▲" : "▼";
+    public string FailButtonText => IsFailSubFilterExpanded ? "✗ 失败 ▲" : "✗ 失败 ▼";
 
     // 主筛选按钮颜色
     public Color AllButtonBgColor => FilterMode == RecordFilter.All
@@ -152,12 +146,17 @@ public partial class TrackingViewModel : ObservableObject,
 
     partial void OnFilterModeChanged(RecordFilter value)
     {
+        // Auto-close sub-filter when switching away from Fail mode
+        if (value != RecordFilter.Fail)
+            IsFailSubFilterExpanded = false;
+
         OnPropertyChanged(nameof(AllButtonBgColor));
         OnPropertyChanged(nameof(AllButtonTextColor));
         OnPropertyChanged(nameof(SuccessButtonBgColor));
         OnPropertyChanged(nameof(SuccessButtonTextColor));
         OnPropertyChanged(nameof(FailButtonBgColor));
         OnPropertyChanged(nameof(FailButtonTextColor));
+        OnPropertyChanged(nameof(FailButtonText));
         OnPropertyChanged(nameof(FailAllButtonBgColor));
         OnPropertyChanged(nameof(FailAllButtonTextColor));
     }
@@ -181,7 +180,7 @@ public partial class TrackingViewModel : ObservableObject,
 
     partial void OnIsFailSubFilterExpandedChanged(bool value)
     {
-        OnPropertyChanged(nameof(FailArrowText));
+        OnPropertyChanged(nameof(FailButtonText));
     }
 
     public string FilterLabel => FilterMode switch
@@ -479,10 +478,28 @@ public partial class TrackingViewModel : ObservableObject,
     };
 
     [RelayCommand]
-    private void ShowAllRecords() { FilterMode = RecordFilter.All; FailSubFilter = null; ApplyFilter(); }
+    private void ShowAllRecords() { FilterMode = RecordFilter.All; FailSubFilter = null; IsFailSubFilterExpanded = false; ApplyFilter(); }
 
     [RelayCommand]
-    private void ShowSuccessOnly() { FilterMode = RecordFilter.Success; FailSubFilter = null; ApplyFilter(); }
+    private void ShowSuccessOnly() { FilterMode = RecordFilter.Success; FailSubFilter = null; IsFailSubFilterExpanded = false; ApplyFilter(); }
+
+    [RelayCommand]
+    private void ToggleFailMode()
+    {
+        if (FilterMode == RecordFilter.Fail)
+        {
+            // Already in fail mode — toggle sub-filter expansion
+            IsFailSubFilterExpanded = !IsFailSubFilterExpanded;
+        }
+        else
+        {
+            // Enter fail mode, show all failures, and expand sub-filter
+            FilterMode = RecordFilter.Fail;
+            FailSubFilter = null;
+            IsFailSubFilterExpanded = true;
+            ApplyFilter();
+        }
+    }
 
     [RelayCommand]
     private void ShowFailOnly() { FilterMode = RecordFilter.Fail; FailSubFilter = null; ApplyFilter(); }
