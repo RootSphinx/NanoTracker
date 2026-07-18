@@ -28,35 +28,64 @@ public class DataSyncService
         _httpClientFactory = httpClientFactory;
     }
 
+    // 响应 DTO
+    private class HistoryResponse
+    {
+        public List<VisitorRecord> Records { get; set; } = [];
+        public bool HasMore { get; set; }
+        public long MaxUpdatedAt { get; set; }
+    }
+
     // 返回值：>0 同步成功条数，0 无新数据，-1 同步失败
-    public async Task<int> SyncHistoricalDataAsync(string module)
+    public async Task<int> SyncHistoricalDataAsync(string module, bool forceSync = false)
     {
         try
         {
-            long lastSync = await _databaseService.GetLastRecordTimestampAsync();
-
             var client = _httpClientFactory.CreateClient("NanoStarServer");
-            string url = $"{_appConfig.ServerUrl.TrimEnd('/')}/api/app/history" +
-                         $"?module={module}&last_sync={lastSync}";
+            int totalSynced = 0;
+            long cursor = forceSync?0: _appConfig.LastSyncUpdatedAt;
+            int pageSize = _appConfig.HistoryPageSize;
 
-            LogService.Info($"Fetching history: {url}");
+            while (true)
+            {
+                string url = $"{_appConfig.ServerUrl.TrimEnd('/')}/api/app/history" +
+                             $"?module={module}&last_updated_at={cursor}&limit={pageSize}";
 
-            var response = await client.GetAsync(url);
-            response.EnsureSuccessStatusCode();
+                LogService.Info($"Fetching history: {url}");
 
-            var json = await response.Content.ReadAsStringAsync();
-            var records = JsonSerializer.Deserialize<List<VisitorRecord>>(json, JsonOptions);
+                var response = await client.GetAsync(url);
+                response.EnsureSuccessStatusCode();
 
-            if (records == null || records.Count == 0)
-                return 0;
+                var json = await response.Content.ReadAsStringAsync();
+                var history = JsonSerializer.Deserialize<HistoryResponse>(json, JsonOptions);
 
-            int count = await _databaseService.InsertRecordsBulkAsync(records);
+                if (history?.Records == null || history.Records.Count == 0)
+                    break;
+
+                int count = await _databaseService.InsertRecordsBulkAsync(history.Records);
+                totalSynced += count;
+
+                if (!history.HasMore)
+                {
+                    cursor = history.MaxUpdatedAt;
+                    break;
+                }
+
+                cursor = history.MaxUpdatedAt;
+                LogService.Info($"Synced {count} records (page), cursor={cursor}, has_more=true");
+            }
+
+            // 全部成功后更新游标
+            if (totalSynced > 0 && cursor > _appConfig.LastSyncUpdatedAt)
+            {
+                _appConfig.LastSyncUpdatedAt = cursor;
+            }
 
             // 广播完成消息，供 ViewModel 刷新 UI
-            WeakReferenceMessenger.Default.Send(new DataSyncedMessage(count));
+            WeakReferenceMessenger.Default.Send(new DataSyncedMessage(totalSynced));
 
-            LogService.Info($"Synced {count} records (received {records.Count} from server)");
-            return count;
+            LogService.Info($"Synced {totalSynced} records total");
+            return totalSynced;
         }
         catch (HttpRequestException ex)
         {

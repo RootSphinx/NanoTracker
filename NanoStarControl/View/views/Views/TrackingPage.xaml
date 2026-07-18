@@ -4,6 +4,7 @@
              xmlns:vm="clr-namespace:NanoStarControl.ViewModels"
              xmlns:models="clr-namespace:NanoStarControl.Models"
              x:Class="NanoStarControl.Views.TrackingPage"
+             x:DataType="vm:TrackingViewModel"
              Title="追踪">
 
     <ScrollView Padding="15,10,15,0">
@@ -30,7 +31,7 @@
 
                 <!-- 第二行：设备实时信息 -->
                 <BoxView HeightRequest="1" Color="#3C3F41" />
-                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
                     <Label Grid.Row="0" Grid.Column="0" Text="本机 IP" FontSize="11" TextColor="#A9B7C6" VerticalOptions="Center" />
                     <Label Grid.Row="0" Grid.Column="1" Text="{Binding CurrentIpAddress}" FontSize="13" TextColor="#CC7832" VerticalOptions="Center" />
 
@@ -53,8 +54,11 @@
                     <Label Grid.Row="6" Grid.Column="0" Text="距离阈值" FontSize="11" TextColor="#A9B7C6" VerticalOptions="Center" />
                     <Label Grid.Row="6" Grid.Column="1" Text="{Binding DistanceThreshold, StringFormat='{0:F0} 米'}" FontSize="13" TextColor="White" VerticalOptions="Center" />
 
+                    <Label Grid.Row="7" Grid.Column="0" Text="最后更新" FontSize="11" TextColor="#A9B7C6" VerticalOptions="Center" />
+                    <Label Grid.Row="7" Grid.Column="1" Text="{Binding LastSyncTimeText}" FontSize="13" TextColor="#6897BB" VerticalOptions="Center" />
+
                     <!-- 手动操作按钮 -->
-                    <Grid Grid.Row="7" Grid.ColumnSpan="2" ColumnDefinitions="*,*" ColumnSpacing="10" Margin="0,6,0,0">
+                    <Grid Grid.Row="8" Grid.ColumnSpan="2" ColumnDefinitions="*,*" ColumnSpacing="10" Margin="0,6,0,0">
                         <Button Grid.Column="0"
                                 Text="🔄 重新定位"
                                 Command="{Binding RefreshLocationCommand}"
@@ -62,11 +66,13 @@
                                 FontSize="12" CornerRadius="6" HeightRequest="32"
                                 HorizontalOptions="Fill" />
                         <Button Grid.Column="1"
+                                x:Name="SyncHistoryButton"
                                 Text="📥 同步记录"
                                 Command="{Binding SyncHistoryCommand}"
                                 BackgroundColor="#3C3F41" TextColor="#6A8759"
                                 FontSize="12" CornerRadius="6" HeightRequest="32"
                                 HorizontalOptions="Fill" />
+
                     </Grid>
                 </Grid>
             </VerticalStackLayout>

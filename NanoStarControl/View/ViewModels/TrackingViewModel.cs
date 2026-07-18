@@ -15,7 +15,8 @@ public partial class TrackingViewModel : ObservableObject,
     IRecipient<ConnectionStateMessage>,
     IRecipient<ConfigUpdatedMessage>,
     IRecipient<DeviceLocationUpdatedMessage>,
-    IRecipient<NewVisitorArrivedMessage>
+    IRecipient<NewVisitorArrivedMessage>,
+    IRecipient<DataSyncedMessage>
 {
     private readonly DatabaseService _databaseService;
     private readonly SignalRService _signalRService;
@@ -59,6 +60,8 @@ public partial class TrackingViewModel : ObservableObject,
                                          IsTrackingEnabled ? "已启用" : "已停用";
     public Color TrackingStatusColor => DistanceThreshold == -1 ? Color.FromArgb("#E53935") :
                                           IsTrackingEnabled ? Color.FromArgb("#6A8759") : Color.FromArgb("#E53935");
+
+    public string LastSyncTimeText => FormatRelativeTime(_appConfig.LastSyncUpdatedAt);
 
     // 弃用 ObservableCollection：每 Add 一次触发一次 CollectionView Layout。
     // 改用 List + SetProperty 整体替换 —— N 条数据只触发布局 1 次
@@ -203,6 +206,7 @@ public partial class TrackingViewModel : ObservableObject,
         WeakReferenceMessenger.Default.Register<ConfigUpdatedMessage>(this);
         WeakReferenceMessenger.Default.Register<DeviceLocationUpdatedMessage>(this);
         WeakReferenceMessenger.Default.Register<NewVisitorArrivedMessage>(this);
+        WeakReferenceMessenger.Default.Register<DataSyncedMessage>(this);
 
         // 初始状态
         GuardStatus = _signalRService.CurrentState switch
@@ -521,6 +525,36 @@ public partial class TrackingViewModel : ObservableObject,
     }
 
     [RelayCommand]
+    private async Task SyncHistoryCompleteAsync()
+    {
+        var result = await Shell.Current.DisplayAlertAsync("完全同步", "是否要进行完全同步,此操作会清空本地数据,并重新同步所有历史记录。可能会消耗一些流量与时间,请确认是否继续。", 
+            "确定", "取消");
+        if (result)
+        {
+            try
+            {
+                LogService.Info("Tracking: 完全同步历史记录...");
+                var count = await _dataSyncService.SyncHistoricalDataAsync("tracking",true);
+                if (count > 0)
+                    LogService.Info($"Tracking: 同步了 {count} 条新记录");
+                else if (count == 0)
+                    LogService.Info("Tracking: 无新记录");
+            }
+            catch (Exception ex)
+            {
+                LogService.Error(ex, "SyncHistory failed");
+            }
+            // 无论有无新数据，刷新本地列表
+            if (LoadRealDataCommand.CanExecute(null))
+                await LoadRealDataCommand.ExecuteAsync(null);
+        }
+        else
+        {
+            LogService.Info("Tracking: 取消完全同步历史记录");
+        }
+    }
+    
+    [RelayCommand]
     private async Task SyncHistoryAsync()
     {
         try
@@ -576,6 +610,16 @@ public partial class TrackingViewModel : ObservableObject,
         });
     }
 
+    public void Receive(DataSyncedMessage message)
+    {
+        MainThread.BeginInvokeOnMainThread(async () =>
+        {
+            OnPropertyChanged(nameof(LastSyncTimeText));
+            if (LoadRealDataCommand.CanExecute(null))
+                await LoadRealDataCommand.ExecuteAsync(null);
+        });
+    }
+
     public void Receive(NewVisitorArrivedMessage message)
     {
         MainThread.BeginInvokeOnMainThread(() =>
@@ -612,5 +656,40 @@ public partial class TrackingViewModel : ObservableObject,
                 }
             }
         });
+    }
+
+    private static string FormatRelativeTime(long timestampMs)
+    {
+        if (timestampMs <= 0)
+            return "尚未同步";
+
+        var now = DateTimeOffset.UtcNow;
+        var time = DateTimeOffset.FromUnixTimeMilliseconds(timestampMs);
+        var diff = now - time;
+
+        if (diff.TotalSeconds < 60)
+            return "刚刚";
+
+        if (diff.TotalMinutes < 60)
+        {
+            int minutes = (int)diff.TotalMinutes;
+            int seconds = diff.Seconds;
+            return seconds > 0 ? $"{minutes}分{seconds}秒前" : $"{minutes}分钟前";
+        }
+
+        if (diff.TotalHours < 24)
+        {
+            int hours = (int)diff.TotalHours;
+            int minutes = diff.Minutes;
+            return minutes > 0 ? $"{hours}小时{minutes}分前" : $"{hours}小时前";
+        }
+
+        if (diff.TotalDays < 7)
+        {
+            int days = (int)diff.TotalDays;
+            return days == 1 ? "昨天" : $"{days}天前";
+        }
+
+        return time.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
     }
 }

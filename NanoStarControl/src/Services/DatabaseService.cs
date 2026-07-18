@@ -126,6 +126,30 @@ public class DatabaseService
         return last?.Timestamp ?? 0L;
     }
 
+    // 通过 RequestId 查询单条记录
+    public async Task<VisitorRecord?> GetRecordByRequestIdAsync(string requestId)
+    {
+        await InitAsync();
+        return await _database!
+            .Table<VisitorRecord>()
+            .Where(r => r.RequestId == requestId)
+            .FirstOrDefaultAsync();
+    }
+
+    // 通过 FingerprintIndex 查询同一指纹的过往记录
+    public async Task<List<VisitorRecord>> GetPastRecordsByFingerprintIndexAsync(int fingerprintIndex, string? excludeRequestId = null)
+    {
+        await InitAsync();
+        var query = _database!
+            .Table<VisitorRecord>()
+            .Where(r => r.FingerprintIndex == fingerprintIndex);
+
+        if (!string.IsNullOrEmpty(excludeRequestId))
+            query = query.Where(r => r.RequestId != excludeRequestId);
+
+        return await query.OrderByDescending(r => r.Timestamp).ToListAsync();
+    }
+
     // 批量插入，遇约束冲突回退逐条插入跳过重复
     public async Task<int> InsertRecordsBulkAsync(List<VisitorRecord> records)
     {

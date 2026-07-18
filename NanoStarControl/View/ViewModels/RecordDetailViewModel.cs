@@ -10,6 +10,7 @@ namespace NanoStarControl.ViewModels;
 public partial class RecordDetailViewModel : ObservableObject
 {
     private readonly IHttpClientFactory _httpClientFactory;
+    private readonly DatabaseService _databaseService;
     private readonly AppConfig _appConfig;
 
     [ObservableProperty]
@@ -27,9 +28,10 @@ public partial class RecordDetailViewModel : ObservableObject
     [ObservableProperty]
     private string _requestId = string.Empty;
 
-    public RecordDetailViewModel(IHttpClientFactory httpClientFactory, AppConfig appConfig)
+    public RecordDetailViewModel(IHttpClientFactory httpClientFactory, DatabaseService databaseService, AppConfig appConfig)
     {
         _httpClientFactory = httpClientFactory;
+        _databaseService = databaseService;
         _appConfig = appConfig;
     }
 
@@ -40,6 +42,35 @@ public partial class RecordDetailViewModel : ObservableObject
         RequestId = requestId;
 
         IsLoading = true;
+        try
+        {
+            var localRecord = await _databaseService.GetRecordByRequestIdAsync(requestId);
+            if (localRecord == null)
+            {
+                LogService.Warn($"本地不存在请求 {requestId} 的记录，降级到 HTTP 拉取");
+                await LoadFromServerAsync(requestId);
+                return;
+            }
+
+            Record = MapToRecordDetailDto(localRecord);
+
+            var pastRecords = await _databaseService.GetPastRecordsByFingerprintIndexAsync(
+                localRecord.FingerprintIndex, localRecord.RequestId);
+            PastRecords = pastRecords.Select(MapToPastRecordDto).ToList();
+            HasPastRecords = PastRecords.Count > 0;
+        }
+        catch (Exception ex)
+        {
+            LogService.Error(ex, $"加载本地记录失败 {requestId}");
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private async Task LoadFromServerAsync(string requestId)
+    {
         try
         {
             var client = _httpClientFactory.CreateClient("NanoStarServer");
@@ -63,12 +94,43 @@ public partial class RecordDetailViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            LogService.Error(ex, $"Failed to load record detail for {requestId}");
+            LogService.Error(ex, $"从服务器加载记录详情失败 {requestId}");
         }
-        finally
+    }
+
+    private static RecordDetailDto MapToRecordDetailDto(VisitorRecord r)
+    {
+        return new RecordDetailDto
         {
-            IsLoading = false;
-        }
+            RequestId = r.RequestId,
+            FingerprintIndex = r.FingerprintIndex,
+            IpAddress = r.IpAddress,
+            Distance = r.Distance,
+            Timestamp = r.Timestamp,
+            Status = r.Status,
+            VisitorAddress = r.VisitorAddress,
+            DeviceAddress = r.DeviceAddress,
+            VisitorLatitude = r.VisitorLatitude,
+            VisitorLongitude = r.VisitorLongitude,
+            DeviceLatitude = r.DeviceLatitude,
+            DeviceLongitude = r.DeviceLongitude,
+            Comments = r.Comments ?? [],
+        };
+    }
+
+    private static PastRecordDto MapToPastRecordDto(VisitorRecord r)
+    {
+        return new PastRecordDto
+        {
+            RequestId = r.RequestId,
+            FingerprintIndex = r.FingerprintIndex,
+            IpAddress = r.IpAddress,
+            Distance = r.Distance,
+            Timestamp = r.Timestamp,
+            Status = r.Status,
+            VisitorAddress = r.VisitorAddress,
+            Comments = r.Comments ?? [],
+        };
     }
 }
 

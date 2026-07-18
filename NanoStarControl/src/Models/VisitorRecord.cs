@@ -18,6 +18,8 @@ public class VisitorRecord
 
     public long Timestamp { get; set; }
 
+    public long UpdatedAt { get; set; }
+
     public string Status { get; set; } = "unknown_error";
 
     public string Comment { get; set; } = string.Empty;

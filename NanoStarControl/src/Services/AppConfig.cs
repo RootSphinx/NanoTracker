@@ -129,6 +129,20 @@ public class AppConfig
         set => Preferences.Default.Set(KeyConfigLastModified, value);
     }
 
+    // 历史同步分页大小（用户可在设置页修改）
+    public int HistoryPageSize
+    {
+        get => Preferences.Default.Get("history_page_size", 100);
+        set => Preferences.Default.Set("history_page_size", value);
+    }
+
+    // 最近一次完整同步成功的最大 updated_at（毫秒），作为下次增量同步的游标
+    public long LastSyncUpdatedAt
+    {
+        get => Preferences.Default.Get("last_sync_updated_at", 0L);
+        set => Preferences.Default.Set("last_sync_updated_at", value);
+    }
+
     // 服务器远端开关：是否启用追踪功能
     public bool IsTrackingEnabled
     {

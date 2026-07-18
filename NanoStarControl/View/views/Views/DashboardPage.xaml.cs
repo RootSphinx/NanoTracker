@@ -10,14 +10,14 @@ public partial class DashboardPage : ContentPage
 {
     private readonly DashboardViewModel _viewModel;
     private readonly SignalRService _signalRService;
-    private readonly DatabaseService _databaseService;
+    private readonly AppConfig _appConfig;
 
-    public DashboardPage(DashboardViewModel viewModel, SignalRService signalRService, DatabaseService databaseService)
+    public DashboardPage(DashboardViewModel viewModel, SignalRService signalRService, AppConfig appConfig)
     {
         InitializeComponent();
         _viewModel = viewModel;
         _signalRService = signalRService;
-        _databaseService = databaseService;
+        _appConfig = appConfig;
         BindingContext = _viewModel;
     }
 
@@ -57,7 +57,7 @@ public partial class DashboardPage : ContentPage
         // 非首次进入：向服务器请求最新配置
         try
         {
-            long lastModified = await _databaseService.GetLastRecordTimestampAsync();
+            long lastModified = _appConfig.ConfigLastModified;
             await _signalRService.SendToServerAsync(new
             {
                 action = "REQUEST_SYNC_CONFIG",
