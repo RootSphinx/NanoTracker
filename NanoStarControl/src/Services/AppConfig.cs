@@ -130,6 +130,7 @@ public class AppConfig
     }
 
     // 历史同步分页大小（用户可在设置页修改）
+    [ConfigItem("历史同步分页大小", "每次向服务器请求历史记录时的分页数量，默认 100")]
     public int HistoryPageSize
     {
         get => Preferences.Default.Get("history_page_size", 100);

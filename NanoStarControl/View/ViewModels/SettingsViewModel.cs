@@ -37,8 +37,9 @@ public partial class ConfigItemViewModel : ObservableObject
         // 密码字段默认掩码
         IsPasswordMasked = IsSecret;
 
-        // 利用反射获取当前值
-        CurrentValue = (string)_property.GetValue(_configInstance)!;
+        // 利用反射获取当前值，转为字符串显示
+        var rawValue = _property.GetValue(_configInstance);
+        CurrentValue = rawValue?.ToString() ?? string.Empty;
     }
 
     [RelayCommand]
@@ -51,7 +52,13 @@ public partial class ConfigItemViewModel : ObservableObject
     // 将用户输入的新值写回 AppConfig
     public void SaveToConfig()
     {
-        _property.SetValue(_configInstance, CurrentValue);
+        var targetType = _property.PropertyType;
+        object? convertedValue = CurrentValue;
+        if (targetType != typeof(string))
+        {
+            convertedValue = Convert.ChangeType(CurrentValue, targetType);
+        }
+        _property.SetValue(_configInstance, convertedValue);
     }
 }
 

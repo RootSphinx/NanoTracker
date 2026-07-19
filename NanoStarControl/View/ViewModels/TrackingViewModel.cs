@@ -240,12 +240,12 @@ public partial class TrackingViewModel : ObservableObject,
             {
                 try
                 {
-                    await Task.Delay(30_000, token);
+                    await Task.Delay(1000, token);
                     MainThread.BeginInvokeOnMainThread(() => OnPropertyChanged(nameof(LastSyncTimeText)));
                 }
                 catch (TaskCanceledException) { break; }
             }
-        });
+        }, token);
     }
 
     public void StopLastSyncTimer()
@@ -706,8 +706,10 @@ public partial class TrackingViewModel : ObservableObject,
         var time = DateTimeOffset.FromUnixTimeMilliseconds(timestampMs);
         var diff = now - time;
 
-        if (diff.TotalSeconds < 60)
+        if (diff.TotalSeconds < 15)
             return "刚刚";
+        if (diff.TotalSeconds < 60)
+            return $"{diff.Seconds}秒前";
 
         if (diff.TotalMinutes < 60)
         {

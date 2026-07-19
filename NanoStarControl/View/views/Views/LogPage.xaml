@@ -29,15 +29,12 @@
         </Grid>
 
         <!-- 列表 -->
-        <ListView Grid.Row="1"
+        <CollectionView Grid.Row="1"
                   ItemsSource="{Binding Logs}"
-                  HasUnevenRows="True"
-                  SeparatorVisibility="None"
                   BackgroundColor="Transparent">
 
-            <ListView.ItemTemplate>
+            <CollectionView.ItemTemplate>
                 <DataTemplate>
-                    <ViewCell>
                         <Border BackgroundColor="#2B2D30"
                                 StrokeShape="RoundRectangle 8"
                                 Stroke="#3A3D42"
@@ -74,10 +71,9 @@
 
                             </VerticalStackLayout>
                         </Border>
-                    </ViewCell>
                 </DataTemplate>
-            </ListView.ItemTemplate>
+            </CollectionView.ItemTemplate>
 
-        </ListView>
+        </CollectionView>
     </Grid>
 </ContentPage>

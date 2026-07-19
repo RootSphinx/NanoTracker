@@ -44,8 +44,8 @@
             <Grid ColumnDefinitions="*, *" ColumnSpacing="12">
 
                 <!-- 左侧：服务器在线状态 -->
-                <Frame Grid.Column="0" BackgroundColor="#2B2D30" CornerRadius="10" Padding="15"
-                       BorderColor="Transparent">
+                <Border Grid.Column="0" BackgroundColor="#2B2D30" StrokeShape="RoundRectangle 10" Padding="15"
+                       Stroke="Transparent">
                     <HorizontalStackLayout HorizontalOptions="Center" Spacing="8">
                     <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="6">
                        
@@ -63,11 +63,11 @@
                                 CornerRadius="12" HeightRequest="28" WidthRequest="28"
                                 Padding="0" VerticalOptions="Center" />
                     </HorizontalStackLayout>
-                </Frame>
+                </Border>
 
                 <!-- 右侧：守护按钮 + 状态文字 -->
-                <Frame Grid.Column="1" BackgroundColor="#2B2D30" CornerRadius="10" Padding="12"
-                       BorderColor="Transparent">
+                <Border Grid.Column="1" BackgroundColor="#2B2D30" StrokeShape="RoundRectangle 10" Padding="12"
+                       Stroke="Transparent">
                     <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="6">
                         <Button Text="{Binding GuardToggleLabel}"
                                 Command="{Binding ToggleGuardCommand}"
@@ -80,7 +80,7 @@
                                FontSize="11" TextColor="Gray"
                                HorizontalOptions="Center" />
                     </VerticalStackLayout>
-                </Frame>
+                </Border>
 
             </Grid>
 
@@ -92,17 +92,17 @@
                         <Grid ColumnDefinitions="*, *" ColumnSpacing="12">
 
                             <!-- 左列按钮 -->
-                            <Frame Grid.Column="0"
+                            <Border Grid.Column="0"
                                    BackgroundColor="#3C3F41"
-                                   CornerRadius="8"
+                                   StrokeShape="RoundRectangle 8"
                                    Padding="12"
                                    HeightRequest="100"
-                                   BorderColor="Transparent">
-                                <Frame.GestureRecognizers>
+                                   Stroke="Transparent">
+                                <Border.GestureRecognizers>
                                     <TapGestureRecognizer
                                         Command="{Binding Source={RelativeSource AncestorType={x:Type vm:DashboardViewModel}}, Path=NavigateToModuleCommand}"
                                         CommandParameter="{Binding [0]}" />
-                                </Frame.GestureRecognizers>
+                                </Border.GestureRecognizers>
                                 <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="8">
                                     <Image Source="{Binding [0].Icon}"
                                            WidthRequest="32"
@@ -113,20 +113,20 @@
                                            FontSize="13"
                                            HorizontalOptions="Center" />
                                 </VerticalStackLayout>
-                            </Frame>
+                            </Border>
 
                             <!-- 右列按钮 -->
-                            <Frame Grid.Column="1"
+                            <Border Grid.Column="1"
                                    BackgroundColor="#3C3F41"
-                                   CornerRadius="8"
+                                   StrokeShape="RoundRectangle 8"
                                    Padding="12"
                                    HeightRequest="100"
-                                   BorderColor="Transparent">
-                                <Frame.GestureRecognizers>
+                                   Stroke="Transparent">
+                                <Border.GestureRecognizers>
                                     <TapGestureRecognizer
                                         Command="{Binding Source={RelativeSource AncestorType={x:Type vm:DashboardViewModel}}, Path=NavigateToModuleCommand}"
                                         CommandParameter="{Binding [1]}" />
-                                </Frame.GestureRecognizers>
+                                </Border.GestureRecognizers>
                                 <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="8">
                                     <Image Source="{Binding [1].Icon}"
                                            WidthRequest="32"
@@ -137,7 +137,7 @@
                                            FontSize="13"
                                            HorizontalOptions="Center" />
                                 </VerticalStackLayout>
-                            </Frame>
+                            </Border>
 
                         </Grid>
                     </DataTemplate>
