@@ -33,6 +33,7 @@ public class DataSyncService
     {
         public List<VisitorRecord> Records { get; set; } = [];
         public bool HasMore { get; set; }
+        [System.Text.Json.Serialization.JsonPropertyName("max_updated_at")]
         public long MaxUpdatedAt { get; set; }
     }
 
@@ -76,11 +77,13 @@ public class DataSyncService
             }
 
             // 全部成功后更新游标
-            if (totalSynced > 0 && cursor > _appConfig.LastSyncUpdatedAt)
+            /*if (totalSynced > 0 && cursor > _appConfig.LastSyncUpdatedAt)
             {
                 _appConfig.LastSyncUpdatedAt = cursor;
-            }
+            }*/
 
+            _appConfig.LastSyncUpdatedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            
             // 广播完成消息，供 ViewModel 刷新 UI
             WeakReferenceMessenger.Default.Send(new DataSyncedMessage(totalSynced));
 

@@ -65,13 +65,26 @@
                                 BackgroundColor="#3C3F41" TextColor="#E8BF6A"
                                 FontSize="12" CornerRadius="6" HeightRequest="32"
                                 HorizontalOptions="Fill" />
-                        <Button Grid.Column="1"
+                        <!-- Border 替代 Button：避开原生控件手势冲突 -->
+                        <Border Grid.Column="1"
                                 x:Name="SyncHistoryButton"
-                                Text="📥 同步记录"
-                                Command="{Binding SyncHistoryCommand}"
-                                BackgroundColor="#3C3F41" TextColor="#6A8759"
-                                FontSize="12" CornerRadius="6" HeightRequest="32"
-                                HorizontalOptions="Fill" />
+                                StrokeShape="RoundRectangle 6"
+                                Stroke="Transparent"
+                                BackgroundColor="#3C3F41"
+                                Padding="6,4"
+                                HeightRequest="46"
+                                HorizontalOptions="Fill">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding SyncHistoryCommand}" />
+                                <LongPressGestureRecognizer Command="{Binding SyncHistoryCompleteCommand}" MinimumPressDuration="1000"/>
+                            </Border.GestureRecognizers>
+                            <Label Text="📥 同步记录"
+                                   TextColor="#6A8759"
+                                   FontSize="12"
+                                   HorizontalOptions="Center"
+                                   VerticalOptions="Center"
+                                   InputTransparent="True"/>
+                        </Border>
 
                     </Grid>
                 </Grid>

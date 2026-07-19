@@ -46,13 +46,25 @@ public class DatabaseService
     public async Task InsertRecordAsync(VisitorRecord record)
     {
         await InitAsync();
+        
         try
         {
+            /*try
+            {
+                await _database!.InsertAsync(record);
+            }
+            catch (AggregateException ex)
+            {
+                if (ex.InnerException is not null)
+                    throw ex.InnerException;
+                LogService.Error(ex, "DatabaseService: InsertRecordAsync");
+                throw;
+            }*/
             await _database!.InsertAsync(record);
         }
-        catch (SQLiteException ex) when (ex.Message.Contains("Constraint"))
+        catch (SQLiteException ex) when (ex.Message.Contains("Constraint")||(ex.Message.Contains("constraint")))
         {
-            // RequestId 重复 → 更新可变字段（评论、状态、评论列表）
+            // RequestId 重复 → 更新可变字段（评论、状态、评论列表、更新时间）
             // 坐标、距离等不可变字段保留原值
             var updates = new List<string>();
             var args = new List<object>();
@@ -71,6 +83,11 @@ public class DatabaseService
             {
                 updates.Add("CommentsJson = ?");
                 args.Add(record.CommentsJson);
+            }
+            if (record.UpdatedAt > 0)
+            {
+                updates.Add("UpdatedAt = ?");
+                args.Add(record.UpdatedAt);
             }
 
             if (updates.Count > 0)
@@ -150,23 +167,16 @@ public class DatabaseService
         return await query.OrderByDescending(r => r.Timestamp).ToListAsync();
     }
 
-    // 批量插入，遇约束冲突回退逐条插入跳过重复
+    // 批量插入/更新：逐条 InsertRecordAsync，自动处理新增和更新
     public async Task<int> InsertRecordsBulkAsync(List<VisitorRecord> records)
     {
         await InitAsync();
-        try
+        int successCount = 0;
+        foreach (var record in records)
         {
-            return await _database!.InsertAllAsync(records, runInTransaction: true);
+            await InsertRecordAsync(record);
+            successCount++;
         }
-        catch (SQLiteException)
-        {
-            int successCount = 0;
-            foreach (var record in records)
-            {
-                await InsertRecordAsync(record);
-                successCount++;
-            }
-            return successCount;
-        }
+        return successCount;
     }
 }

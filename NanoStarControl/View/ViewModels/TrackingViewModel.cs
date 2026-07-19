@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -224,6 +225,33 @@ public partial class TrackingViewModel : ObservableObject,
         // 初始加载新配置
         ShowTotalVisitors = _appConfig.ShowTotalVisitors;
         TotalVisitors = _appConfig.TotalVisitors;
+    }
+
+    private CancellationTokenSource? _timerCts;
+
+    public void StartLastSyncTimer()
+    {
+        StopLastSyncTimer();
+        _timerCts = new CancellationTokenSource();
+        var token = _timerCts.Token;
+        _ = Task.Run(async () =>
+        {
+            while (!token.IsCancellationRequested)
+            {
+                try
+                {
+                    await Task.Delay(30_000, token);
+                    MainThread.BeginInvokeOnMainThread(() => OnPropertyChanged(nameof(LastSyncTimeText)));
+                }
+                catch (TaskCanceledException) { break; }
+            }
+        });
+    }
+
+    public void StopLastSyncTimer()
+    {
+        _timerCts?.Cancel();
+        _timerCts = null;
     }
 
     public void Receive(ConnectionStateMessage message)
@@ -524,9 +552,14 @@ public partial class TrackingViewModel : ObservableObject,
         await RefreshDeviceInfoAsync();
     }
 
+    /// <summary>长按已触发时跳过下一次短按，防止手势冲突</summary>
+    private bool _skipNextTap;
+
     [RelayCommand]
     private async Task SyncHistoryCompleteAsync()
     {
+        _skipNextTap = true;
+        //CurrentLocation= "SyncHistoryCompleteAsync";
         var result = await Shell.Current.DisplayAlertAsync("完全同步", "是否要进行完全同步,此操作会清空本地数据,并重新同步所有历史记录。可能会消耗一些流量与时间,请确认是否继续。", 
             "确定", "取消");
         if (result)
@@ -557,6 +590,12 @@ public partial class TrackingViewModel : ObservableObject,
     [RelayCommand]
     private async Task SyncHistoryAsync()
     {
+        if (_skipNextTap)
+        {
+            _skipNextTap = false;
+            return;
+        }
+        //CurrentLocation= "SyncHistoryAsync";
         try
         {
             LogService.Info("Tracking: 手动同步历史记录...");

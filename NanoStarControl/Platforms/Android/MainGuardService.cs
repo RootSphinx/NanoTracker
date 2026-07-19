@@ -151,9 +151,9 @@ public class MainGuardService : Service
     {
         var statusText = state switch
         {
-            HubConnectionState.Connected => "通信已连接(oﾟvﾟ)ノ。",
-            HubConnectionState.Reconnecting => "正在重连✈(꒪꒳꒪)✈......",
-            HubConnectionState.Disconnected => "通信已断开o(TωT)o。",
+            HubConnectionState.Connected => "✅通信已连接(oﾟvﾟ)ノ。",
+            HubConnectionState.Reconnecting => "⏳正在重连✈(꒪꒳꒪)✈......",
+            HubConnectionState.Disconnected => "❌通信已断开o(TωT)o。",
             _ => "状态未知"
         };
 

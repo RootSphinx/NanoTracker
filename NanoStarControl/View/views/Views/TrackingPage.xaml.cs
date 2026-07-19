@@ -22,6 +22,8 @@ public partial class TrackingPage : ContentPage
     {
         base.OnAppearing();
 
+        _viewModel.StartLastSyncTimer();
+
         if (_firstAppearing)
         {
             _firstAppearing = false;
@@ -37,5 +39,11 @@ public partial class TrackingPage : ContentPage
                 await _viewModel.LoadRealDataCommand.ExecuteAsync(null);
         }
         // 从详情页返回时不再重复同步和刷新，避免 UI 闪烁
+    }
+
+    protected override void OnDisappearing()
+    {
+        base.OnDisappearing();
+        _viewModel.StopLastSyncTimer();
     }
 }

@@ -90,6 +90,7 @@ public class NotificationHandler : IActionHandler
                 IpAddress = visitorIp,
                 Distance = distance,
                 Timestamp = timestamp,
+                UpdatedAt = timestamp,
                 Status = status,
                 Comment = comment,
                 VisitorLatitude = visitorLat,
